@@ -1,0 +1,123 @@
+name: Release build (project)
+
+# TemperAare's own release build, called from release-build.yml on the
+# release branch before the pull request exists (D28). It builds the signed
+# Android App Bundle, the signed App Store .ipa and the per-language store
+# notes, and hands them to ri-release-finish as release-asset-* artifacts.
+# Nothing is uploaded to a store here: publish-stores-local.yml does that
+# after the merge, with exactly these files. Secrets reach only the env of
+# the build step that needs them.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version being released.
+        type: string
+        required: true
+      ref:
+        description: The release branch head to build.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android App Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - name: Build the signed bundle
+        env:
+          VERSION: ${{ inputs.version }}
+          ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: tool/release/build-android.sh "$VERSION" out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-asset-android
+          path: out/temperaare-*.aab
+          if-no-files-found: error
+
+  ios:
+    name: App Store package
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      # Xcode's automatic signing fetches the cloud-managed Apple
+      # Distribution certificate and the profile through the API key, which
+      # needs the Admin role.
+      - name: Build the signed package
+        env:
+          VERSION: ${{ inputs.version }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.ASC_ISSUER }}
+        run: tool/release/build-ios.sh "$VERSION" out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-asset-ios
+          path: out/temperaare-*.ipa
+          if-no-files-found: error
+
+  notes:
+    name: Store notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - name: Fetch packages
+        run: flutter pub get
+
+      # On the release branch CHANGES.md already holds the rolled
+      # `## X.Y.Z` section; the tool fails above the Play limit of 500
+      # characters per language.
+      - name: Write whatsnew-<lang>.txt
+        env:
+          VERSION: ${{ inputs.version }}
+        run: dart run tool/release/whatsnew.dart --build CHANGES.md "$VERSION" out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-asset-notes
+          path: out/whatsnew-*.txt
+          if-no-files-found: error

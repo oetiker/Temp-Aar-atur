@@ -1,0 +1,3 @@
+- In landscape, air and water temperature share one chart.
+  - de: Im Querformat teilen sich Luft- und Wassertemperatur ein Diagramm.
+  - fr: En mode paysage, les températures de l'air et de l'eau partagent un seul graphique.
