@@ -1,22 +1,16 @@
 PODS:
   - Flutter (1.0.0)
-  - url_launcher_ios (0.0.1):
-    - Flutter
 
 DEPENDENCIES:
   - Flutter (from `Flutter`)
-  - url_launcher_ios (from `.symlinks/plugins/url_launcher_ios/ios`)
 
 EXTERNAL SOURCES:
   Flutter:
     :path: Flutter
-  url_launcher_ios:
-    :path: ".symlinks/plugins/url_launcher_ios/ios"
 
 SPEC CHECKSUMS:
-  Flutter: e0871f40cf51350855a761d2e70bf5af5b9b5de7
-  url_launcher_ios: 694010445543906933d732453a59da0a173ae33d
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
 
-PODFILE CHECKSUM: 365db2ea0e7c69a7758d401fe8d2c04a1c555a01
+PODFILE CHECKSUM: 78afcea863983307263c75a7883a757df45e4124
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0
