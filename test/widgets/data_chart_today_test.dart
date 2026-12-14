@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphic/graphic.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_service.dart';
 import 'package:temp_aar_ature/features/temperature/widgets/data_chart.dart';
+import 'package:temp_aar_ature/features/temperature/widgets/temperature_chart.dart';
 import 'package:temp_aar_ature/l10n/app_localizations.dart';
 
 import '../mocks/mock_temperature_repository.dart';
@@ -36,8 +36,7 @@ void main() {
     expect(find.text('Heute'), findsNothing);
 
     // Drag right to move back in time.
-    await tester.drag(find.byWidgetPredicate((w) => w is Chart).first, const Offset(200, 0));
-    // graphic emits gesture events from a zero-delay timer; let the debounce settle too.
+    await tester.drag(find.byType(TemperatureChart).first, const Offset(200, 0));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Heute'), findsOneWidget);

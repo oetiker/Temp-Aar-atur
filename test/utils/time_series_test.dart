@@ -112,6 +112,51 @@ void main() {
     });
   });
 
+  group('ConsolidationCache', () {
+    test('slices give exactly the uncached result', () {
+      // 120 days of 5-minute readings with a 4-day hole in the middle.
+      final start = DateTime(2026, 5, 1);
+      final data = [
+        for (var m = 0; m < 120 * 1440; m += 5)
+          if (m < 50 * 1440 || m >= 54 * 1440)
+            p(start.add(Duration(minutes: m)), (m % 1440) / 100 + m / 100000),
+      ];
+      final cache = ConsolidationCache();
+      for (final days in [1, 3, 20, 90]) {
+        for (var offset = 0; offset < 120 - days; offset += 7) {
+          final min = start.add(Duration(days: offset, minutes: 37));
+          final max = min.add(Duration(days: days));
+          for (final buckets in [40, 300, 1300]) {
+            final plain = rangeDownsample(data, min, max, buckets);
+            final cached = rangeDownsample(data, min, max, buckets, cache: cache);
+            expect(cached.length, plain.length, reason: '$days days from $min @ $buckets');
+            for (var i = 0; i < plain.length; i++) {
+              for (final k in ['t', 'v', 'lo', 'hi']) {
+                final a = plain[i][k];
+                final b = cached[i][k];
+                if (a is double && a.isNaN) {
+                  expect((b as double).isNaN, isTrue);
+                } else {
+                  expect(b, a, reason: '$k of row $i, $days days from $min @ $buckets');
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('recomputes when the data list changes', () {
+      final start = DateTime(2026, 5, 1);
+      final a = [for (var m = 0; m < 10 * 1440; m += 5) p(start.add(Duration(minutes: m)), 1)];
+      final b = [for (var m = 0; m < 10 * 1440; m += 5) p(start.add(Duration(minutes: m)), 2)];
+      final cache = ConsolidationCache();
+      final max = start.add(const Duration(days: 10));
+      expect(rangeDownsample(a, start, max, 50, cache: cache).first['v'], 1);
+      expect(rangeDownsample(b, start, max, 50, cache: cache).first['v'], 2);
+    });
+  });
+
   group('lowerBoundByTime', () {
     test('finds first index with time >= target', () {
       final data = [for (var m = 0; m < 10; m++) p(at(m * 10), 0)];

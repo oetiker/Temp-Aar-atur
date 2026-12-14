@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphic/graphic.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:temp_aar_ature/core/constants/chart_constants.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_service.dart';
 import 'package:temp_aar_ature/features/temperature/widgets/data_chart.dart';
+import 'package:temp_aar_ature/features/temperature/widgets/temperature_chart.dart';
 import 'package:temp_aar_ature/l10n/app_localizations.dart';
 
 import '../mocks/mock_temperature_repository.dart';
@@ -48,7 +48,7 @@ void main() {
   testWidgets('landscape shows one chart with both series and coloured titles', (tester) async {
     await pumpDataChart(tester, const Size(1200, 600));
 
-    expect(find.byWidgetPredicate((w) => w is Chart), findsOneWidget);
+    expect(find.byType(TemperatureChart), findsOneWidget);
     expect(titleColor(tester, 'Luft'), ChartConstants.airColor);
     expect(titleColor(tester, 'Aare'), ChartConstants.waterColor);
     expect(tester.takeException(), isNull);
@@ -57,7 +57,7 @@ void main() {
   testWidgets('portrait shows one chart per series with white titles', (tester) async {
     await pumpDataChart(tester, const Size(600, 1200));
 
-    expect(find.byWidgetPredicate((w) => w is Chart), findsNWidgets(2));
+    expect(find.byType(TemperatureChart), findsNWidgets(2));
     expect(titleColor(tester, 'Luft'), Colors.white);
     expect(titleColor(tester, 'Aare'), Colors.white);
     expect(tester.takeException(), isNull);

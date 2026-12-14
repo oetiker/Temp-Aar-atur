@@ -57,13 +57,17 @@ const Duration maxReadingGap = Duration(hours: 1);
 /// reaches its edges. If the window contains no reading at all, the result is
 /// empty, so callers can tell a gap from a range with data.
 ///
-/// [data] must be sorted by `'t'` ascending. The result consists of new maps.
+/// Pass a [cache] (one per series) when calling repeatedly for moving windows:
+/// consolidated rows are then computed once per bucket size and sliced.
+///
+/// [data] must be sorted by `'t'` ascending. The rows must not be modified.
 List<Map<String, dynamic>> rangeDownsample(
   List<Map<String, dynamic>> data,
   DateTime min,
   DateTime max,
-  int buckets,
-) {
+  int buckets, {
+  ConsolidationCache? cache,
+}) {
   if (data.isEmpty || buckets <= 0 || !max.isAfter(min)) return const [];
 
   final first = lowerBoundByTime(data, min);
@@ -95,17 +99,88 @@ List<Map<String, dynamic>> rangeDownsample(
   final pixel = Duration(microseconds: max.difference(min).inMicroseconds ~/ buckets);
   final step = consolidationSteps.firstWhere((s) => s.minDuration >= pixel, orElse: () => consolidationSteps.last);
 
-  // Buckets are aligned in local time; start one bucket before the window.
-  var bucketStart = step.floor(step.floor(min.toLocal()).subtract(const Duration(microseconds: 1)));
-  // The bucket holding the window's last instant (a bucket starting exactly at
-  // max is already the extra one beyond the edge).
-  final lastBucketStart = step.floor(max.toLocal().subtract(const Duration(microseconds: 1)));
+  // Buckets are aligned in local time; one extra bucket on each side of the
+  // window lets the chart reach its edges. A bucket starting exactly at max
+  // is already the extra one on the right.
+  final firstBucket = step.floor(step.floor(min.toLocal()).subtract(const Duration(microseconds: 1)));
+  final lastBucket = step.next(step.floor(max.toLocal().subtract(const Duration(microseconds: 1))));
+
+  if (cache == null) return _consolidate(data, step, firstBucket, lastBucket);
+
+  // The whole series, consolidated once per step; cut the window out of it.
+  final all = cache._rows(data, step);
+  final fromUs = firstBucket.microsecondsSinceEpoch;
+  final toUs = lastBucket.microsecondsSinceEpoch;
+  var from = _lowerBoundByBucket(all, fromUs);
+  var to = _lowerBoundByBucket(all, toUs + 1);
+  // A gap is only drawn between two buckets with data.
+  while (from < to && (all[from]['v'] as double).isNaN) {
+    from++;
+  }
+  while (to > from && (all[to - 1]['v'] as double).isNaN) {
+    to--;
+  }
+  return all.sublist(from, to);
+}
+
+/// Caches whole-series consolidations for [rangeDownsample], one per bucket
+/// size. Calendar buckets do not move when the window pans, so the rows of a
+/// window are a slice of the whole series' rows. Keep one cache per series;
+/// it recomputes when it is handed a different (or grown) list.
+class ConsolidationCache {
+  List<Map<String, dynamic>>? _source;
+  int _sourceLength = -1;
+  final Map<TimeStep, List<Map<String, dynamic>>> _byStep = {};
+
+  List<Map<String, dynamic>> _rows(List<Map<String, dynamic>> data, TimeStep step) {
+    if (!identical(data, _source) || data.length != _sourceLength) {
+      _source = data;
+      _sourceLength = data.length;
+      _byStep.clear();
+    }
+    return _byStep[step] ??= _consolidate(
+      data,
+      step,
+      step.floor((data.first['t'] as DateTime).toLocal()),
+      step.next(step.floor((data.last['t'] as DateTime).toLocal())),
+    );
+  }
+}
+
+/// First index in [rows] whose bucket starts at or after [us].
+int _lowerBoundByBucket(List<Map<String, dynamic>> rows, int us) {
+  var lo = 0;
+  var hi = rows.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if ((rows[mid]['b'] as int) < us) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
+/// Consolidates [data] into [step] buckets from the one starting at
+/// [firstBucket] up to and including the one starting at [lastBucket]. Rows
+/// carry their bucket start in microseconds under `'b'`; a NaN row marks a run
+/// of empty buckets between two with data.
+List<Map<String, dynamic>> _consolidate(
+  List<Map<String, dynamic>> data,
+  TimeStep step,
+  DateTime firstBucket,
+  DateTime lastBucket,
+) {
+  final isUtc = (data.first['t'] as DateTime).isUtc;
+  int micros(int i) => (data[i]['t'] as DateTime).microsecondsSinceEpoch;
+  DateTime at(int us) => DateTime.fromMicrosecondsSinceEpoch(us, isUtc: isUtc);
+
+  final result = <Map<String, dynamic>>[];
+  var bucketStart = firstBucket;
   var i = lowerBoundByTime(data, bucketStart);
   var emptyBefore = false;
-  var done = false;
-  while (!done) {
-    // The bucket after the one holding max is the last one, for the right edge.
-    done = bucketStart.isAfter(lastBucketStart);
+  while (!bucketStart.isAfter(lastBucket)) {
     final bucketEnd = step.next(bucketStart);
     final startUs = bucketStart.microsecondsSinceEpoch;
     final endUs = bucketEnd.microsecondsSinceEpoch;
@@ -124,9 +199,11 @@ List<Map<String, dynamic>> rangeDownsample(
     if (n == 0) {
       emptyBefore = true;
     } else {
-      if (emptyBefore && result.isNotEmpty) result.add(gapRow(startUs));
+      if (emptyBefore && result.isNotEmpty) {
+        result.add({'t': at(startUs), 'b': startUs, 'v': double.nan, 'lo': double.nan, 'hi': double.nan});
+      }
       emptyBefore = false;
-      result.add({'t': at((startUs + endUs) ~/ 2), 'v': sum / n, 'lo': low, 'hi': high});
+      result.add({'t': at((startUs + endUs) ~/ 2), 'b': startUs, 'v': sum / n, 'lo': low, 'hi': high});
     }
     bucketStart = bucketEnd;
   }

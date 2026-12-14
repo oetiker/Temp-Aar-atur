@@ -116,7 +116,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Act - Tap on "Info" tab (skip chart tab due to graphic package issues in tests)
+      // Act - Tap on "Info" tab
       await tester.tap(find.text('Info'));
       await tester.pumpAndSettle();
 

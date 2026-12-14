@@ -27,7 +27,6 @@ dependencies:
   http: ^1.7.0
   intl: ^0.20.3
   url_launcher: ^6.3.3
-  graphic: ^2.7.0
   flutter_markdown_plus: ^1.1.0
   material_ui: ^1.13.0
   time_axis_ticks:

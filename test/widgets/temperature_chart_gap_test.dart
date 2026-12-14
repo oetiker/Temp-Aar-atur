@@ -1,9 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphic/graphic.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_service.dart';
+import 'package:temp_aar_ature/features/temperature/widgets/data_chart.dart';
 import 'package:temp_aar_ature/features/temperature/widgets/temperature_chart.dart';
 import 'package:temp_aar_ature/l10n/app_localizations.dart';
 
@@ -12,23 +10,16 @@ import '../mocks/mock_temperature_repository.dart';
 void main() {
   testWidgets('chart stays pannable when the visible range falls into a data gap',
       (WidgetTester tester) async {
-    // Data exists before and after the visible window, but not inside it.
-    final gapStart = DateTime(2026, 11, 1);
-    final gapEnd = DateTime(2026, 11, 20);
+    // Data only until 20 days ago: the initial 7-day window is one big gap.
+    final now = DateTime.now();
     final repository = MockTemperatureRepository()
       ..setMockData({
-        'waterTempFaehrweg': [
-          {'t': gapStart.subtract(const Duration(days: 2)), 'v': 8.0},
-          {'t': gapStart, 'v': 8.2},
-          {'t': gapEnd, 'v': 7.1},
-          {'t': gapEnd.add(const Duration(days: 2)), 'v': 6.9},
-        ],
+        for (final key in ['airTempFaehrweg', 'waterTempFaehrweg'])
+          key: [
+            for (var h = 24 * 40; h >= 24 * 20; h -= 6)
+              {'t': now.subtract(Duration(hours: h)), 'v': 8.0 + h % 3},
+          ],
       });
-
-    final gestureStream = StreamController<GestureEvent>.broadcast();
-    addTearDown(gestureStream.close);
-    final gestures = <GestureEvent>[];
-    gestureStream.stream.listen(gestures.add);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -36,31 +27,21 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: TemperatureChart(
-            series: const [ChartSeries(dataKey: 'waterTempFaehrweg', label: 'Aare', color: Colors.blue)],
-            unit: '°C',
-            temperatureService: TemperatureService(repository: repository),
-            minTime: DateTime(2026, 11, 8),
-            maxTime: DateTime(2026, 11, 12),
-            gestureStream: gestureStream,
-          ),
+          body: DataChart(temperatureService: TemperatureService(repository: repository)),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
-    // The hint is shown, but the chart (and with it the gesture surface) is still there.
-    expect(find.text('Keine Daten für den gewählten Zeitraum'), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is Chart), findsOneWidget);
+    // The hint is shown, but the charts are still there.
+    expect(find.text('Keine Daten für den gewählten Zeitraum'), findsWidgets);
+    expect(find.byType(TemperatureChart), findsWidgets);
+    expect(find.text('Heute'), findsNothing);
 
-    // Dragging across the hint must reach the chart's gesture stream.
-    await tester.drag(
-      find.text('Keine Daten für den gewählten Zeitraum'),
-      const Offset(-120, 0),
-    );
-    // graphic emits gesture events from a zero-delay timer, so let fake time advance.
-    await tester.pump(const Duration(milliseconds: 50));
+    // Dragging across the hint pans back in time.
+    await tester.drag(find.text('Keine Daten für den gewählten Zeitraum').first, const Offset(200, 0));
+    await tester.pump(const Duration(milliseconds: 100));
 
-    expect(gestures, isNotEmpty);
+    expect(find.text('Heute'), findsOneWidget);
   });
 }

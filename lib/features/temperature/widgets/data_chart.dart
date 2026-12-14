@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
-import 'package:graphic/graphic.dart';
 import '../services/temperature_service.dart';
 import '../services/temperature_repository_impl.dart';
 import '../../../l10n/app_localizations.dart';
@@ -25,7 +24,6 @@ class _DataChartState extends State<DataChart> {
   late DateTime _maxTime;
   final Duration _window = const Duration(days: 7);
   late ChartGestureHandler _gestureHandler;
-  final _gestureStream = StreamController<GestureEvent>.broadcast();
 
   @override
   void initState() {
@@ -37,7 +35,6 @@ class _DataChartState extends State<DataChart> {
     _gestureHandler = ChartGestureHandler(
       onTimeRangeChanged: _onTimeRangeChanged,
     );
-    _gestureStream.stream.listen(_handleGesture);
     
     // Set up callback to receive notifications when data chunks arrive
     TemperatureRepositoryImpl.setDataUpdatedCallback(_onDataChunkReceived);
@@ -98,11 +95,6 @@ class _DataChartState extends State<DataChart> {
     _onTimeRangeChanged(now.subtract(span), now);
   }
 
-  void _handleGesture(GestureEvent event) {
-    final screenSize = MediaQuery.of(context).size;
-    _gestureHandler.handleGesture(event, _minTime, _maxTime, screenSize);
-  }
-
   void _onDataChunkReceived() {
     if (mounted) {
         debugPrint('DataChart: Received data chunk notification - triggering chart update');
@@ -114,7 +106,6 @@ class _DataChartState extends State<DataChart> {
 
   @override
   void dispose() {
-    _gestureStream.close();
     // Clear the callback when widget is disposed
     TemperatureRepositoryImpl.clearDataUpdatedCallback();
     super.dispose();
@@ -143,24 +134,33 @@ class _DataChartState extends State<DataChart> {
           temperatureService: _tempService,
           minTime: _minTime,
           maxTime: _maxTime,
-          gestureStream: _gestureStream,
           showTimestamp: withHeaderControls,
           onToday: withHeaderControls && _isAwayFromNow ? _jumpToNow : null,
         );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Wider than high: one chart with both series is easier to compare.
-        if (constraints.maxWidth > constraints.maxHeight) {
-          return chart([air, water], withHeaderControls: true);
-        }
-        return Column(
-          children: [
-            Flexible(flex: 1, child: chart([air], withHeaderControls: true)),
-            Flexible(flex: 1, child: chart([water])),
-          ],
-        );
-      },
+    // One gesture surface for the whole area: both charts always show the same window.
+    return Listener(
+      onPointerSignal: (event) => _gestureHandler.handlePointerSignal(event, _minTime, _maxTime),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onScaleStart: _gestureHandler.handleScaleStart,
+        onScaleUpdate: (details) =>
+            _gestureHandler.handleScaleUpdate(details, _minTime, _maxTime, MediaQuery.sizeOf(context)),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Wider than high: one chart with both series is easier to compare.
+            if (constraints.maxWidth > constraints.maxHeight) {
+              return chart([air, water], withHeaderControls: true);
+            }
+            return Column(
+              children: [
+                Flexible(flex: 1, child: chart([air], withHeaderControls: true)),
+                Flexible(flex: 1, child: chart([water])),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

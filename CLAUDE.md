@@ -104,7 +104,7 @@ flutter clean                # Clean build artifacts
 
 ## Key Dependencies
 - `material_ui: ^1.13.0` - Material widgets (replaces the deprecated `package:flutter/material.dart` since Flutter 3.47)
-- `graphic: ^2.7.0` - Interactive charting library
+- `time_axis_ticks` (path: `packages/time_axis_ticks`) - Calendar-aware time-axis ticks and labels; the charts themselves are drawn with a `CustomPainter` (`temperature_chart_painter.dart`), no charting library
 - `http: ^1.7.0` - HTTP client for API calls
 - `intl: ^0.20.3` - Internationalization and date formatting
 - `url_launcher: ^6.3.3` - Launch URLs in external browser
