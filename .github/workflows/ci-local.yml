@@ -1,0 +1,48 @@
+name: CI (project)
+
+# TemperAare's own CI jobs, called from ci.yml (repo-infra has no Flutter
+# piece). Create release PR runs ci.yml on the release branch and passes the
+# commit to test in `ref` (D28).
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to test; empty on push and pull_request.
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - name: Fetch packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      # Tests tagged `network` call the live temperaare.ch API; an outage
+      # there must not block a merge.
+      - name: Test
+        run: flutter test --exclude-tags network
+
+      # Every changelog entry carries a de and a fr translation for the store
+      # notes; this refuses a fragment without them before it merges.
+      - name: Check changelog fragments
+        run: dart run tool/release/whatsnew.dart --check CHANGES.d
