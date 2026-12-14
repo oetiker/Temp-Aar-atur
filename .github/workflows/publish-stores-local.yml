@@ -40,6 +40,9 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
+          # The release commit is checked out, so the version is set here
+          # rather than in a .ruby-version file a re-run could not see.
+          ruby-version: '4.0'
           bundler-cache: true
 
       - name: Fetch the bundle and the notes from the draft release
@@ -72,6 +75,9 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
+          # The release commit is checked out, so the version is set here
+          # rather than in a .ruby-version file a re-run could not see.
+          ruby-version: '4.0'
           bundler-cache: true
 
       - name: Fetch the package and the notes from the draft release
