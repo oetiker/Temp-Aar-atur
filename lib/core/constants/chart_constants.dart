@@ -1,5 +1,11 @@
+import 'package:material_ui/material_ui.dart';
+
 /// Chart-specific constants for temperature data visualization
 class ChartConstants {
+  // Series colours: bright accents that stay readable on the dark chart panel.
+  static const Color airColor = Colors.lightBlueAccent;
+  static const Color waterColor = Colors.greenAccent;
+
   // Spacing values - optimized for tighter layout
   static const double titleTopSpacing = 5.0;        // Reduced from 20px - space above title
   static const double titleBottomSpacing = 3.0;     // Reduced from 15px - title to chart gap

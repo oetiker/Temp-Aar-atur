@@ -203,6 +203,21 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
     return false;
   }
   
+  /// Plausible value ranges (inclusive) per series. Readings outside are sensor
+  /// faults (e.g. 38.5 °C water in Dec 2026) and are dropped on arrival.
+  static const Map<String, (double, double)> plausibleRanges = {
+    'airTempFaehrweg': (-20.0, 50.0),
+    'waterTempFaehrweg': (-10.0, 30.0),
+  };
+
+  /// Whether [value] is a believable reading for the series [key]. Series
+  /// without a range (e.g. the battery voltage) accept everything.
+  static bool isPlausibleReading(String key, double value) {
+    final range = plausibleRanges[key];
+    if (range == null) return true;
+    return value >= range.$1 && value <= range.$2;
+  }
+
   static void _processResponseData(Map<String, dynamic> responseData) {
     bool dataAdded = false;
     
@@ -211,7 +226,8 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
 
       final incoming = <Map<String, dynamic>>[
         for (final List<dynamic> row in responseData[key])
-          {'t': DateTime.parse(row[0]), 'v': double.parse(row[1])},
+          if (isPlausibleReading(key, double.parse(row[1])))
+            {'t': DateTime.parse(row[0]), 'v': double.parse(row[1])},
       ];
       if (incoming.isEmpty) continue;
       // The server returns rows in time order; sort only if it ever does not.

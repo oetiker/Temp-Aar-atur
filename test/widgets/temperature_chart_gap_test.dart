@@ -37,10 +37,8 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: TemperatureChart(
-            dataKey: 'waterTempFaehrweg',
-            title: 'Aare',
+            series: const [ChartSeries(dataKey: 'waterTempFaehrweg', label: 'Aare', color: Colors.blue)],
             unit: '°C',
-            color: Colors.blue,
             temperatureService: TemperatureService(repository: repository),
             minTime: DateTime(2026, 11, 8),
             maxTime: DateTime(2026, 11, 12),

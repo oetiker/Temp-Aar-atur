@@ -1,53 +1,78 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:graphic/graphic.dart';
-
-import '../../../core/utils/time_series.dart';
-import '../../../core/utils/size_config.dart';
-import '../services/temperature_service.dart';
-import '../../../core/constants/constants.dart';
-import '../../../l10n/app_localizations.dart';
-
 import 'package:intl/intl.dart' as intl;
+import 'package:material_ui/material_ui.dart';
 import 'package:time_axis_ticks/time_axis_ticks.dart';
 
-import 'chart_header.dart';
+import '../../../core/constants/constants.dart';
+import '../../../core/utils/size_config.dart';
+import '../../../core/utils/time_series.dart';
+import '../../../l10n/app_localizations.dart';
+import '../services/temperature_service.dart';
 import 'chart_axis_builder.dart';
+import 'chart_header.dart';
 
-class TemperatureChart extends StatefulWidget {
+/// One temperature series drawn by a [TemperatureChart].
+class ChartSeries {
+  /// Key of the series in [TemperatureService.data].
   final String dataKey;
-  final String title;
-  final String unit;
+  final String label;
   final Color color;
+
+  const ChartSeries({required this.dataKey, required this.label, required this.color});
+}
+
+/// A pannable time chart of one or more temperature series.
+///
+/// Each series is drawn as a line through the mean of every pixel column and,
+/// where a column aggregates several readings, a translucent band from their
+/// minimum to their maximum.
+class TemperatureChart extends StatefulWidget {
+  final List<ChartSeries> series;
+  final String unit;
   final TemperatureService temperatureService;
   final bool isLoading;
   final DateTime? minTime;
   final DateTime? maxTime;
   final StreamController<GestureEvent>? gestureStream;
 
+  /// Shows the time of the latest reading in the header.
+  final bool showTimestamp;
+
   /// Shown as a "today" button in the header when set.
   final VoidCallback? onToday;
 
   const TemperatureChart({
     super.key,
-    required this.dataKey,
-    required this.title,
+    required this.series,
     required this.unit,
-    required this.color,
     required this.temperatureService,
     this.isLoading = false,
     this.minTime,
     this.maxTime,
     this.gestureStream,
+    this.showTimestamp = false,
     this.onToday,
-  });
+  }) : assert(series.length > 0);
 
   @override
   State<TemperatureChart> createState() => _TemperatureChartState();
 }
 
 class _TemperatureChartState extends State<TemperatureChart> {
+  /// Left plus right padding graphic puts around the plot area by default
+  /// (`EdgeInsets.fromLTRB(40, 5, 10, 20)`).
+  static const double _chartHorizontalPadding = 50;
+
+  /// graphic draws axis labels unscaled unless told otherwise; the measurer
+  /// must use the same scaler or the label spacing is computed wrongly.
+  static const TextScaler _labelTextScaler = TextScaler.noScaling;
+
+  static const _labelTextStyle = TextStyle(color: Colors.white, fontSize: AppConstants.chartLabelSize);
+
+  static const double _bandAlpha = 0.35;
+
   late DateTime _minTime;
   late DateTime _maxTime;
   late StreamController<GestureEvent> _gestureStream;
@@ -55,101 +80,81 @@ class _TemperatureChartState extends State<TemperatureChart> {
   Timer? _dataCheckTimer;
   bool _lastBuildHadData = true;
 
+  final _measureLabel = TextPainterLabelMeasurer(style: _labelTextStyle, textScaler: _labelTextScaler);
+
+  String? _formatsLocale;
+  TimeTickFormats? _formats;
+
+  List<Map<String, dynamic>> _rawData(String key) => widget.temperatureService.data[key] ?? const [];
+
   @override
   void initState() {
     super.initState();
-    final data = widget.temperatureService.data[widget.dataKey];
-    _minTime = widget.minTime ?? data?.first['t'] ?? DateTime.now();
-    _maxTime = widget.maxTime ?? data?.last['t'] ?? DateTime.now();
-    debugPrint(
-      'TemperatureChart.initState [${widget.dataKey}]: ${_minTime.toIso8601String()} -> ${_maxTime.toIso8601String()}',
-    );
+    final data = _rawData(widget.series.first.dataKey);
+    _minTime = widget.minTime ?? (data.isEmpty ? DateTime.now() : data.first['t'] as DateTime);
+    _maxTime = widget.maxTime ?? (data.isEmpty ? DateTime.now() : data.last['t'] as DateTime);
     if (widget.gestureStream != null) {
       _gestureStream = widget.gestureStream!;
-      _ownsGestureStream = false;
     } else {
       _gestureStream = StreamController<GestureEvent>.broadcast();
       _ownsGestureStream = true;
     }
-    _gestureStream.stream.listen(_handleGesture);
     _startDataCheckTimer();
   }
 
+  /// While the window shows no data, poll for data arriving from the loader.
   void _startDataCheckTimer() {
-    // Only start timer when we're in "no data" state
-    if (_lastBuildHadData) {
-      debugPrint('TemperatureChart [${widget.dataKey}]: Skipping timer start - chart has data');
-      return;
-    }
-
+    if (_lastBuildHadData) return;
     _dataCheckTimer?.cancel();
-    debugPrint('TemperatureChart [${widget.dataKey}]: Starting data check timer (no data state)');
     _dataCheckTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
-      if (!mounted) {
+      if (!mounted || _lastBuildHadData) {
         timer.cancel();
-        debugPrint('TemperatureChart [${widget.dataKey}]: Timer cancelled - widget disposed');
         return;
       }
-
-      // Only check if we're still in "no data" state
-      if (_lastBuildHadData) {
+      if (_hasDataForCurrentRange()) {
         timer.cancel();
-        debugPrint('TemperatureChart [${widget.dataKey}]: Timer cancelled - chart now has data');
-        return;
-      }
-
-      // Check if data became available
-      final hasDataNow = _hasDataForCurrentRange();
-      if (hasDataNow) {
-        debugPrint('TemperatureChart [${widget.dataKey}]: Timer detected data became available - forcing rebuild');
-        timer.cancel();
-        if (mounted) {
-          setState(() {
-            // Force rebuild to show newly available data
-          });
-        }
+        setState(() {});
       }
     });
   }
 
   void _stopDataCheckTimer() {
-    if (_dataCheckTimer != null) {
-      debugPrint('TemperatureChart [${widget.dataKey}]: Stopping data check timer');
-      _dataCheckTimer?.cancel();
-      _dataCheckTimer = null;
-    }
+    _dataCheckTimer?.cancel();
+    _dataCheckTimer = null;
   }
 
   bool _hasDataForCurrentRange() {
-    final rawData = widget.temperatureService.data[widget.dataKey] ?? [];
-    final i = lowerBoundByTime(rawData, _minTime);
-    return i < rawData.length && !(rawData[i]['t'] as DateTime).isAfter(_maxTime);
+    for (final s in widget.series) {
+      final rawData = _rawData(s.dataKey);
+      final i = lowerBoundByTime(rawData, _minTime);
+      if (i < rawData.length && !(rawData[i]['t'] as DateTime).isAfter(_maxTime)) return true;
+    }
+    return false;
   }
 
   // Cache for the downsampled series: build() also runs for reasons unrelated
   // to the data or the window (e.g. the parent rebuilding).
-  List<Map<String, dynamic>>? _cachedSource;
-  int _cachedSourceLength = -1;
-  DateTime? _cachedMin;
-  DateTime? _cachedMax;
-  int _cachedBuckets = -1;
-  List<Map<String, dynamic>> _cachedPoints = const [];
+  final Map<String, _DownsampleCache> _caches = {};
 
-  /// The visible window reduced to at most two points per pixel column.
-  List<Map<String, dynamic>> _visiblePoints(List<Map<String, dynamic>> rawData, int buckets) {
-    if (!identical(rawData, _cachedSource) ||
-        rawData.length != _cachedSourceLength ||
-        _minTime != _cachedMin ||
-        _maxTime != _cachedMax ||
-        buckets != _cachedBuckets) {
-      _cachedSource = rawData;
-      _cachedSourceLength = rawData.length;
-      _cachedMin = _minTime;
-      _cachedMax = _maxTime;
-      _cachedBuckets = buckets;
-      _cachedPoints = minMaxDownsample(rawData, _minTime, _maxTime, buckets);
+  /// The visible window of [key] reduced to one row per pixel column, each row
+  /// tagged with the series key under `'s'`.
+  List<Map<String, dynamic>> _visibleRows(String key, int buckets) {
+    final rawData = _rawData(key);
+    final cache = _caches[key];
+    if (cache != null &&
+        identical(rawData, cache.source) &&
+        rawData.length == cache.sourceLength &&
+        _minTime == cache.min &&
+        _maxTime == cache.max &&
+        buckets == cache.buckets) {
+      return cache.rows;
     }
-    return _cachedPoints;
+    final rows = rangeDownsample(rawData, _minTime, _maxTime, buckets);
+    for (final row in rows) {
+      row['s'] = key;
+    }
+    _caches[key] = _DownsampleCache(rawData, rawData.length, _minTime, _maxTime, buckets, rows);
+    return rows;
   }
 
   @override
@@ -161,25 +166,6 @@ class _TemperatureChartState extends State<TemperatureChart> {
     super.dispose();
   }
 
-  void _handleGesture(GestureEvent event) {
-    // Implement pan/zoom logic as in the old DataChart if needed
-  }
-
-  /// Left plus right padding graphic puts around the plot area by default
-  /// (`EdgeInsets.fromLTRB(40, 5, 10, 20)`).
-  static const double _chartHorizontalPadding = 50;
-
-  /// graphic draws axis labels unscaled unless told otherwise; the measurer
-  /// must use the same scaler or the label spacing is computed wrongly.
-  static const TextScaler _labelTextScaler = TextScaler.noScaling;
-
-  static const _labelTextStyle = TextStyle(color: Colors.white, fontSize: AppConstants.chartLabelSize);
-
-  final _measureLabel = TextPainterLabelMeasurer(style: _labelTextStyle, textScaler: _labelTextScaler);
-
-  String? _formatsLocale;
-  TimeTickFormats? _formats;
-
   TimeTickFormats _tickFormats(BuildContext context) {
     final locale = intl.Intl.canonicalizedLocale(Localizations.localeOf(context).toString());
     if (_formats == null || locale != _formatsLocale) {
@@ -190,27 +176,22 @@ class _TemperatureChartState extends State<TemperatureChart> {
     return _formats!;
   }
 
-  /// Value range of [points] inside the visible window. The min/max
-  /// downsampling keeps every extreme, so this equals the range of the raw data.
-  Map<String, double> _getValueRange(List<Map<String, dynamic>> points) {
-    double minVal = double.infinity;
-    double maxVal = double.negativeInfinity;
-
-    for (final point in points) {
-      final pointTime = point['t'] as DateTime;
+  /// Value range of [rows] inside the visible window, with some headroom.
+  ({double min, double max}) _valueRange(List<Map<String, dynamic>> rows) {
+    var minVal = double.infinity;
+    var maxVal = double.negativeInfinity;
+    for (final row in rows) {
+      final t = row['t'] as DateTime;
       // Skip the neighbours just outside the window.
-      if (pointTime.isBefore(_minTime) || pointTime.isAfter(_maxTime)) continue;
-      final value = point['v'] as double;
-      if (value < minVal) minVal = value;
-      if (value > maxVal) maxVal = value;
+      if (t.isBefore(_minTime) || t.isAfter(_maxTime)) continue;
+      final lo = row['lo'] as double;
+      final hi = row['hi'] as double;
+      if (lo < minVal) minVal = lo;
+      if (hi > maxVal) maxVal = hi;
     }
-
-    if (minVal != double.infinity && maxVal != double.negativeInfinity) {
-      final padding = (maxVal - minVal) * 0.15;
-      return {'min': minVal - padding, 'max': maxVal + padding};
-    } else {
-      return {'min': 0.0, 'max': 30.0};
-    }
+    if (minVal == double.infinity) return (min: 0.0, max: 30.0);
+    final padding = (maxVal - minVal) * 0.15;
+    return (min: minVal - padding, max: maxVal + padding);
   }
 
   @override
@@ -218,50 +199,8 @@ class _TemperatureChartState extends State<TemperatureChart> {
     super.didUpdateWidget(oldWidget);
     final newMinTime = widget.minTime ?? _minTime;
     final newMaxTime = widget.maxTime ?? _maxTime;
-
-    // Check if time range changed
-    bool timeRangeChanged = newMinTime != _minTime || newMaxTime != _maxTime;
-
-    // More robust data change detection
-    bool dataChanged = false;
-
-    // Check if the service reference changed
-    if (widget.temperatureService != oldWidget.temperatureService) {
-      dataChanged = true;
-    }
-
-    // Check if data content changed (including new data in the same count)
-    final currentData = widget.temperatureService.data[widget.dataKey];
-    final oldData = oldWidget.temperatureService.data[widget.dataKey];
-
-    if (currentData != oldData) {
-      // Check if data count changed
-      if ((currentData?.length ?? 0) != (oldData?.length ?? 0)) {
-        dataChanged = true;
-      }
-      // Check if data content changed (different timestamps even with same count)
-      else if (currentData != null && oldData != null && currentData.isNotEmpty && oldData.isNotEmpty) {
-        final currentFirst = currentData.first['t'] as DateTime;
-        final currentLast = currentData.last['t'] as DateTime;
-        final oldFirst = oldData.first['t'] as DateTime;
-        final oldLast = oldData.last['t'] as DateTime;
-
-        if (currentFirst != oldFirst || currentLast != oldLast) {
-          dataChanged = true;
-        }
-      }
-    }
-
-    if (timeRangeChanged || dataChanged) {
-      if (timeRangeChanged) {
-        debugPrint('TemperatureChart.didUpdateWidget [${widget.dataKey}]: time range changed');
-        debugPrint('  Old: ${_minTime.toIso8601String()} -> ${_maxTime.toIso8601String()}');
-        debugPrint('  New: ${newMinTime.toIso8601String()} -> ${newMaxTime.toIso8601String()}');
-      }
-      if (dataChanged) {
-        debugPrint('TemperatureChart.didUpdateWidget [${widget.dataKey}]: data changed');
-      }
-
+    // Data changes are picked up by the downsample cache on the next build.
+    if (newMinTime != _minTime || newMaxTime != _maxTime) {
       setState(() {
         _minTime = newMinTime;
         _maxTime = newMaxTime;
@@ -271,59 +210,53 @@ class _TemperatureChartState extends State<TemperatureChart> {
 
   @override
   Widget build(BuildContext context) {
-    debugPrint('TemperatureChart [${widget.dataKey}]: build() called');
     SizeConfig().init(context);
-    final rawData = widget.temperatureService.data[widget.dataKey] ?? [];
-    // One bucket per logical pixel of screen width; each keeps its min and max.
-    final data = _visiblePoints(rawData, SizeConfig.screenWidth.ceil());
+    // One bucket per logical pixel of screen width.
+    final buckets = SizeConfig.screenWidth.ceil();
+    final data = [for (final s in widget.series) ..._visibleRows(s.dataKey, buckets)];
 
-    // Track data state change for timer management
     final hadData = _lastBuildHadData;
     final hasData = data.isNotEmpty;
     _lastBuildHadData = hasData;
-
-    // Log data state transitions
     if (hadData != hasData) {
-      debugPrint('TemperatureChart [${widget.dataKey}]: Data state changed: $hadData -> $hasData');
-      if (!hasData) {
-        // Switched from "has data" to "no data" - start timer
-        _startDataCheckTimer();
-      } else {
-        // Switched from "no data" to "has data" - stop timer
+      if (hasData) {
         _stopDataCheckTimer();
+      } else {
+        _startDataCheckTimer();
       }
     }
 
-    // Even without data in the visible range (e.g. a gap in the sensor data) the
-    // chart itself must stay on screen: it owns the gesture surface, so replacing
-    // it would make it impossible to pan across the gap. The "no data" hint is
-    // drawn as a non-interactive overlay instead.
-    if (data.isEmpty) {
-      debugPrint(
-        'TemperatureChart [${widget.dataKey}]: no data for range ${_minTime.toIso8601String()} -> ${_maxTime.toIso8601String()}',
-      );
-    } else {
-      debugPrint('TemperatureChart [${widget.dataKey}]: RENDERING chart with ${data.length} data points');
-    }
-
     final tickFormats = _tickFormats(context);
-
-    final valueRange = _getValueRange(data);
-    final chartMinValue = valueRange['min']!;
-    final chartMaxValue = valueRange['max']!;
-
-    final temperatureTicks = ChartAxisBuilder.generateTemperatureTicks(chartMinValue, chartMaxValue);
+    final range = _valueRange(data);
+    final temperatureTicks = ChartAxisBuilder.generateTemperatureTicks(range.min, range.max);
     final majorTemperatureTicks = temperatureTicks['major']!;
     final minorTemperatureTicks = temperatureTicks['minor']!;
+
+    // A lone series keeps the plain white title; several are told apart by colour.
+    final multi = widget.series.length > 1;
+    final titles = [
+      for (final s in widget.series) (text: s.label, color: multi ? s.color : Colors.white),
+    ];
+    final seriesKeys = [for (final s in widget.series) s.dataKey];
+
+    LinearScale valueScale({List<num>? ticks, String Function(num)? formatter}) =>
+        LinearScale(min: range.min, max: range.max, ticks: ticks, formatter: formatter);
+
+    num valueOf(dynamic row, String key) => (row[key] ?? double.nan) as num;
+
+    // graphic maps a variable to colours only for two or more values.
+    ColorEncode seriesColor(Color Function(ChartSeries) colorOf) => multi
+        ? ColorEncode(variable: 'series', values: [for (final s in widget.series) colorOf(s)])
+        : ColorEncode(value: colorOf(widget.series.single));
 
     return Column(
       children: [
         Container(
           padding: const EdgeInsets.fromLTRB(0, ChartConstants.titleTopSpacing, 0, 0),
           child: ChartHeader(
-            title: widget.title,
+            titles: titles,
             maxTime: _maxTime,
-            showTimestamp: widget.dataKey == 'airTempFaehrweg',
+            showTimestamp: widget.showTimestamp,
             onToday: widget.onToday,
           ),
         ),
@@ -346,7 +279,7 @@ class _TemperatureChartState extends State<TemperatureChart> {
                   ),
                 ),
                 Semantics(
-                  label: AppLocalizations.of(context)!.temperatureChart(widget.title),
+                  label: AppLocalizations.of(context)!.temperatureChart(titles.map((t) => t.text).join(', ')),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       ChartConstants.chartInsetLeft,
@@ -369,7 +302,7 @@ class _TemperatureChartState extends State<TemperatureChart> {
                           gestureStream: _gestureStream,
                           variables: {
                             'time': Variable(
-                              accessor: (dynamic map) => (map['t'] ?? DateTime.now()) as DateTime,
+                              accessor: (dynamic row) => row['t'] as DateTime,
                               scale: TimeScale(
                                 min: _minTime,
                                 max: _maxTime,
@@ -378,47 +311,48 @@ class _TemperatureChartState extends State<TemperatureChart> {
                               ),
                             ),
                             'minorTime': Variable(
-                              accessor: (dynamic map) => (map['t'] ?? DateTime.now()) as DateTime,
+                              accessor: (dynamic row) => row['t'] as DateTime,
                               scale: TimeScale(
                                 min: _minTime,
                                 max: _maxTime,
                                 ticks: timeTicks.minor,
-                                formatter: (t) => "",
+                                formatter: (t) => '',
                               ),
                             ),
                             'value': Variable(
-                              accessor: (dynamic map) => (map['v'] ?? double.nan) as num,
-                              scale: LinearScale(
-                                min: chartMinValue,
-                                max: chartMaxValue,
-                                formatter: (v) => '${v.toStringAsFixed(1)} ${widget.unit}',
+                              accessor: (dynamic row) => valueOf(row, 'v'),
+                              scale: valueScale(
                                 ticks: majorTemperatureTicks,
+                                formatter: (v) => '${v.toStringAsFixed(1)} ${widget.unit}',
                               ),
                             ),
+                            // The band ends share the value scale so they line up with the axis.
+                            'lo': Variable(accessor: (dynamic row) => valueOf(row, 'lo'), scale: valueScale()),
+                            'hi': Variable(accessor: (dynamic row) => valueOf(row, 'hi'), scale: valueScale()),
                             'minorTemp': Variable(
-                              accessor: (dynamic map) => (map['v'] ?? double.nan) as num,
-                              scale: LinearScale(
-                                min: chartMinValue,
-                                max: chartMaxValue,
-                                ticks: minorTemperatureTicks,
-                                formatter: (v) => "",
-                              ),
+                              accessor: (dynamic row) => valueOf(row, 'v'),
+                              scale: valueScale(ticks: minorTemperatureTicks, formatter: (v) => ''),
+                            ),
+                            'series': Variable(
+                              accessor: (dynamic row) => row['s'] as String,
+                              scale: OrdinalScale(values: seriesKeys),
                             ),
                           },
                           // graphic cannot render marks without data, so a gap shows only axes and grid.
                           marks: data.isEmpty
                               ? []
                               : [
+                                  // All bands first, so no band covers another series' line.
                                   AreaMark(
                                     shape: ShapeEncode(value: BasicAreaShape(smooth: false)),
-                                    position: Varset('time') * Varset('value'),
-                                    color: ColorEncode(value: widget.color.withValues(alpha: 140 / 255.0)),
+                                    position: Varset('time') * (Varset('lo') + Varset('hi')) / Varset('series'),
+                                    color: seriesColor((s) => s.color.withValues(alpha: _bandAlpha)),
                                   ),
                                   LineMark(
                                     shape: ShapeEncode(value: BasicLineShape(smooth: false)),
                                     size: SizeEncode(value: 1),
-                                    position: Varset('time') * Varset('value'),
-                                    color: ColorEncode(value: widget.color),
+                                    position: Varset('time') * Varset('value') / Varset('series'),
+                                    color: seriesColor((s) => s.color),
                                   ),
                                 ],
                           axes: [
@@ -436,11 +370,7 @@ class _TemperatureChartState extends State<TemperatureChart> {
                                 textScaler: _labelTextScaler,
                                 offset: const Offset(0, 10),
                               ),
-                              grid: PaintStyle(
-                                strokeColor: Colors.white.withValues(alpha: ChartConstants.majorGridAlpha),
-                                strokeWidth: ChartConstants.majorGridWidth,
-                                dash: [1, 1],
-                              ),
+                              grid: _majorGrid,
                             ),
                             // Minor X-axis (time) - grid only, no labels
                             AxisGuide(
@@ -448,15 +378,8 @@ class _TemperatureChartState extends State<TemperatureChart> {
                               variable: 'minorTime',
                               line: PaintStyle(strokeColor: Colors.transparent),
                               tickLine: TickLine(style: PaintStyle(strokeColor: Colors.transparent), length: 0),
-                              label: LabelStyle(
-                                textStyle: const TextStyle(color: Colors.transparent, fontSize: 0),
-                                offset: const Offset(0, 0),
-                              ),
-                              grid: PaintStyle(
-                                strokeColor: Colors.white.withValues(alpha: ChartConstants.minorGridAlpha),
-                                strokeWidth: ChartConstants.minorGridWidth,
-                                dash: [1, 1],
-                              ),
+                              label: _noLabel,
+                              grid: _minorGrid,
                             ),
                             // Major Y-axis (temperature) with labels and major grid
                             AxisGuide(
@@ -468,14 +391,11 @@ class _TemperatureChartState extends State<TemperatureChart> {
                                 length: 4,
                               ),
                               label: LabelStyle(
-                                textStyle: const TextStyle(color: Colors.white, fontSize: AppConstants.chartLabelSize),
+                                textStyle: _labelTextStyle,
+                                textScaler: _labelTextScaler,
                                 offset: const Offset(-10, 0),
                               ),
-                              grid: PaintStyle(
-                                strokeColor: Colors.white.withValues(alpha: ChartConstants.majorGridAlpha),
-                                strokeWidth: ChartConstants.majorGridWidth,
-                                dash: [1, 1],
-                              ),
+                              grid: _majorGrid,
                             ),
                             // Minor Y-axis (temperature) - grid only, no labels
                             AxisGuide(
@@ -483,15 +403,8 @@ class _TemperatureChartState extends State<TemperatureChart> {
                               variable: 'minorTemp',
                               line: PaintStyle(strokeColor: Colors.transparent),
                               tickLine: TickLine(style: PaintStyle(strokeColor: Colors.transparent), length: 0),
-                              label: LabelStyle(
-                                textStyle: const TextStyle(color: Colors.transparent, fontSize: 0),
-                                offset: const Offset(0, 0),
-                              ),
-                              grid: PaintStyle(
-                                strokeColor: Colors.white.withValues(alpha: ChartConstants.minorGridAlpha),
-                                strokeWidth: ChartConstants.minorGridWidth,
-                                dash: [1, 1],
-                              ),
+                              label: _noLabel,
+                              grid: _minorGrid,
                             ),
                           ],
                         );
@@ -525,4 +438,32 @@ class _TemperatureChartState extends State<TemperatureChart> {
       ],
     );
   }
+
+  static final _majorGrid = PaintStyle(
+    strokeColor: Colors.white.withValues(alpha: ChartConstants.majorGridAlpha),
+    strokeWidth: ChartConstants.majorGridWidth,
+    dash: [1, 1],
+  );
+
+  static final _minorGrid = PaintStyle(
+    strokeColor: Colors.white.withValues(alpha: ChartConstants.minorGridAlpha),
+    strokeWidth: ChartConstants.minorGridWidth,
+    dash: [1, 1],
+  );
+
+  static final _noLabel = LabelStyle(
+    textStyle: const TextStyle(color: Colors.transparent, fontSize: 0),
+    offset: Offset.zero,
+  );
+}
+
+class _DownsampleCache {
+  final List<Map<String, dynamic>> source;
+  final int sourceLength;
+  final DateTime min;
+  final DateTime max;
+  final int buckets;
+  final List<Map<String, dynamic>> rows;
+
+  _DownsampleCache(this.source, this.sourceLength, this.min, this.max, this.buckets, this.rows);
 }

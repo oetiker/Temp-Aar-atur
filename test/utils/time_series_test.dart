@@ -7,58 +7,108 @@ void main() {
   final t0 = DateTime.utc(2026, 6, 1);
   DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
 
-  group('minMaxDownsample', () {
+  group('rangeDownsample', () {
+    // Local time: buckets follow the local calendar.
+    final day0 = DateTime(2026, 6, 1);
+    DateTime local(int minutes) => day0.add(Duration(minutes: minutes));
+
+    /// Readings every 5 minutes from [fromMin] to [toMin], value = f(minute).
+    List<Map<String, dynamic>> series(int fromMin, int toMin, double Function(int) f) => [
+          for (var m = fromMin; m <= toMin; m += 5) p(local(m), f(m)),
+        ];
+
     test('returns empty list for empty input', () {
-      expect(minMaxDownsample(const [], at(0), at(60), 10), isEmpty);
+      expect(rangeDownsample(const [], at(0), at(60), 10), isEmpty);
     });
 
-    test('keeps all points when there are fewer points than buckets', () {
+    test('passes readings through when there are no more than buckets', () {
       final data = [p(at(10), 1), p(at(20), 2), p(at(30), 3)];
-      final result = minMaxDownsample(data, at(0), at(60), 100);
+      final result = rangeDownsample(data, at(0), at(60), 100);
       expect(result.map((e) => e['v']), [1, 2, 3]);
+      expect(result.map((e) => e['lo']), [1, 2, 3]);
+      expect(result.map((e) => e['hi']), [1, 2, 3]);
+      expect(result.map((e) => e['t']), [at(10), at(20), at(30)]);
     });
 
-    test('keeps min and max of each bucket in time order', () {
-      // One bucket per 10 minutes; each bucket has a spike and a dip.
-      final data = <Map<String, dynamic>>[];
-      for (var m = 0; m < 60; m++) {
-        final bucket = m ~/ 10;
-        final offset = m % 10;
-        final v = offset == 3 ? 100.0 + bucket : (offset == 7 ? -100.0 - bucket : 0.0);
-        data.add(p(at(m), v));
-      }
-      final result = minMaxDownsample(data, at(0), at(60), 6);
-
-      expect(result.length, 12); // 2 points per bucket
-      for (var b = 0; b < 6; b++) {
-        expect(result[2 * b]['v'], 100.0 + b, reason: 'max comes first (offset 3)');
-        expect(result[2 * b + 1]['v'], -100.0 - b, reason: 'min comes second (offset 7)');
-      }
-      final times = result.map((e) => e['t'] as DateTime).toList();
-      expect(times, orderedEquals([...times]..sort()));
-    });
-
-    test('includes one neighbour on each side so the line reaches the edges', () {
+    test('includes one raw neighbour on each side so the chart reaches the edges', () {
       final data = [for (var m = 0; m <= 120; m += 10) p(at(m), m.toDouble())];
-      final result = minMaxDownsample(data, at(35), at(85), 100);
+      final result = rangeDownsample(data, at(35), at(85), 100);
       expect(result.first['t'], at(30));
       expect(result.last['t'], at(90));
       expect(result.map((e) => e['v']), [30, 40, 50, 60, 70, 80, 90]);
     });
 
-    test('returns nothing when the range lies in a gap', () {
-      final data = [p(at(0), 1), p(at(10), 2), p(at(500), 3), p(at(510), 4)];
-      expect(minMaxDownsample(data, at(100), at(200), 50), isEmpty);
+    test('breaks raw readings more than an hour apart', () {
+      final data = [p(at(0), 1), p(at(10), 2), p(at(200), 3), p(at(210), 4)];
+      final result = rangeDownsample(data, at(0), at(210), 100);
+      expect(result.map((e) => e['t']), [at(0), at(10), at(105), at(200), at(210)]);
+      expect((result[2]['v'] as double).isNaN, isTrue);
+      expect((result[2]['lo'] as double).isNaN, isTrue);
     });
 
-    test('output size is bounded by about two points per bucket', () {
-      final data = [for (var m = 0; m < 100000; m++) p(at(m), (m % 37).toDouble())];
-      final result = minMaxDownsample(data, at(0), at(100000), 400);
-      expect(result.length, lessThanOrEqualTo(2 * 400 + 2));
-      // Global extremes survive.
-      final values = result.map((e) => e['v'] as double);
-      expect(values.reduce((a, b) => a < b ? a : b), 0);
-      expect(values.reduce((a, b) => a > b ? a : b), 36);
+    test('returns nothing when the range lies in a gap', () {
+      final data = [p(at(0), 1), p(at(10), 2), p(at(500), 3), p(at(510), 4)];
+      expect(rangeDownsample(data, at(100), at(200), 50), isEmpty);
+    });
+
+    test('consolidates into hours when a pixel is under an hour', () {
+      // One day in 30 columns: 48 minutes per column.
+      final data = series(-120, 26 * 60, (m) => (m % 60).toDouble());
+      final result = rangeDownsample(data, local(0), local(24 * 60), 30);
+      // The hour before the window, 24 hours, and the hour after.
+      expect(result, hasLength(26));
+      expect(result.first['t'], local(-30));
+      expect(result.last['t'], local(24 * 60 + 30));
+      for (final row in result) {
+        expect(row['lo'], 0);
+        expect(row['hi'], 55);
+        expect(row['v'], 27.5);
+      }
+    });
+
+    test('consolidates into local days when a pixel spans hours', () {
+      // Ten days in 100 columns: 2.4 hours per column. Day d has values d .. d+1.
+      final data = series(-2 * 1440, 12 * 1440, (m) => (m / 1440).floor() + (m % 1440) / 1440);
+      final result = rangeDownsample(data, local(0), local(10 * 1440), 100);
+      expect(result, hasLength(12)); // 10 days plus the day before and after
+      for (var d = -1; d <= 10; d++) {
+        final row = result[d + 1];
+        expect(row['t'], DateTime(2026, 6, 1 + d, 12));
+        expect(row['lo'], d.toDouble());
+        expect(row['hi'], closeTo(d + 1, 0.01));
+        expect(row['v'], closeTo(d + 0.5, 0.01));
+      }
+    });
+
+    test('inserts a break for empty buckets', () {
+      // Days 0-2 and 6-9 have data, days 3-5 none.
+      final data = [
+        ...series(0, 3 * 1440 - 5, (m) => 1),
+        ...series(6 * 1440, 10 * 1440 - 5, (m) => 2),
+      ];
+      final result = rangeDownsample(data, local(0), local(10 * 1440), 100);
+      final values = result.map((e) => e['v'] as double).toList();
+      expect(values.where((v) => v.isNaN), hasLength(1));
+      final gap = values.indexWhere((v) => v.isNaN);
+      expect(values.sublist(0, gap), everyElement(1));
+      expect(values.sublist(gap + 1), everyElement(2));
+      expect(result[gap]['t'], DateTime(2026, 6, 7));
+    });
+
+    test('keeps the time zone of the data', () {
+      final local = [for (var m = 0; m < 1000; m++) p(DateTime(2026, 6, 1).add(Duration(minutes: m)), 1)];
+      final result = rangeDownsample(local, DateTime(2026, 6, 1), DateTime(2026, 6, 1, 16), 10);
+      expect(result.every((e) => !(e['t'] as DateTime).isUtc), isTrue);
+    });
+
+    test('a year of readings becomes daily rows that keep the extremes', () {
+      final data = [for (var m = 0; m < 365 * 1440; m += 5) p(at(m), (m % 37).toDouble())];
+      final result = rangeDownsample(data, at(0), at(365 * 1440), 1300);
+      expect(result.length, lessThanOrEqualTo(368));
+      expect(result.map((e) => e['lo'] as double).reduce((a, b) => a < b ? a : b), 0);
+      expect(result.map((e) => e['hi'] as double).reduce((a, b) => a > b ? a : b), 36);
+      final times = result.map((e) => e['t'] as DateTime).toList();
+      expect(times, orderedEquals([...times]..sort()));
     });
   });
 

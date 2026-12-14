@@ -4,7 +4,8 @@ import '../../../core/constants/chart_constants.dart';
 import '../../../l10n/app_localizations.dart';
 
 class ChartHeader extends StatelessWidget {
-  final String title;
+  /// The chart's titles, each in the colour of its series.
+  final List<({String text, Color color})> titles;
   final DateTime maxTime;
   final bool showTimestamp;
 
@@ -13,11 +14,26 @@ class ChartHeader extends StatelessWidget {
 
   const ChartHeader({
     super.key,
-    required this.title,
+    required this.titles,
     required this.maxTime,
     this.showTimestamp = false,
     this.onToday,
   });
+
+  Widget _titles() => Wrap(
+        spacing: 16,
+        children: [
+          for (final t in titles)
+            Text(
+              t.text,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: ChartConstants.titleSize,
+                color: t.color,
+              ),
+            ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -31,14 +47,7 @@ class ChartHeader extends StatelessWidget {
         ? Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: ChartConstants.titleSize,
-                  color: Colors.white,
-                ),
-              ),
+              _titles(),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -71,14 +80,7 @@ class ChartHeader extends StatelessWidget {
           )
         : Align(
             alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: ChartConstants.titleSize,
-                color: Colors.white,
-              ),
-            ),
+            child: _titles(),
           ),
     );
   }

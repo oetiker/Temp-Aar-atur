@@ -5,6 +5,7 @@ import 'package:graphic/graphic.dart';
 import '../services/temperature_service.dart';
 import '../services/temperature_repository_impl.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../core/constants/chart_constants.dart';
 import 'temperature_chart.dart';
 import 'chart_gesture_handler.dart';
 
@@ -124,36 +125,42 @@ class _DataChartState extends State<DataChart> {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
-    return Column(
-      children: [
-        Flexible(
-          flex: 1,
-          child: TemperatureChart(
-            dataKey: 'airTempFaehrweg',
-            title: AppLocalizations.of(context)!.airTemperature.split(' ').first,
-            unit: '°C',
-            color: const Color.fromARGB(255, 49, 125, 238),
-            temperatureService: _tempService,
-            minTime: _minTime,
-            maxTime: _maxTime,
-            gestureStream: _gestureStream,
-            onToday: _isAwayFromNow ? _jumpToNow : null,
-          ),
-        ),
-        Flexible(
-          flex: 1,
-          child: TemperatureChart(
-            dataKey: 'waterTempFaehrweg',
-            title: AppLocalizations.of(context)!.waterTemperature.split(' ').first,
-            unit: '°C',
-            color: Colors.greenAccent,
-            temperatureService: _tempService,
-            minTime: _minTime,
-            maxTime: _maxTime,
-            gestureStream: _gestureStream,
-          ),
-        ),
-      ],
+    final l10n = AppLocalizations.of(context)!;
+    final air = ChartSeries(
+      dataKey: 'airTempFaehrweg',
+      label: l10n.airTemperature.split(' ').first,
+      color: ChartConstants.airColor,
+    );
+    final water = ChartSeries(
+      dataKey: 'waterTempFaehrweg',
+      label: l10n.waterTemperature.split(' ').first,
+      color: ChartConstants.waterColor,
+    );
+
+    Widget chart(List<ChartSeries> series, {bool withHeaderControls = false}) => TemperatureChart(
+          series: series,
+          unit: '°C',
+          temperatureService: _tempService,
+          minTime: _minTime,
+          maxTime: _maxTime,
+          gestureStream: _gestureStream,
+          showTimestamp: withHeaderControls,
+          onToday: withHeaderControls && _isAwayFromNow ? _jumpToNow : null,
+        );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Wider than high: one chart with both series is easier to compare.
+        if (constraints.maxWidth > constraints.maxHeight) {
+          return chart([air, water], withHeaderControls: true);
+        }
+        return Column(
+          children: [
+            Flexible(flex: 1, child: chart([air], withHeaderControls: true)),
+            Flexible(flex: 1, child: chart([water])),
+          ],
+        );
+      },
     );
   }
 }

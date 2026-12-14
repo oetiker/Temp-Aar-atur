@@ -10,6 +10,25 @@ void main() {
     repository = TemperatureRepositoryImpl();
   });
 
+  group('isPlausibleReading', () {
+    test('air accepts -20 .. 50 °C', () {
+      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', -20), isTrue);
+      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', 50), isTrue);
+      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', -20.1), isFalse);
+      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', 50.1), isFalse);
+    });
+
+    test('water accepts -10 .. 30 °C', () {
+      expect(TemperatureRepositoryImpl.isPlausibleReading('waterTempFaehrweg', 12.3), isTrue);
+      expect(TemperatureRepositoryImpl.isPlausibleReading('waterTempFaehrweg', 38.52), isFalse);
+      expect(TemperatureRepositoryImpl.isPlausibleReading('waterTempFaehrweg', -10.5), isFalse);
+    });
+
+    test('series without a range accept everything', () {
+      expect(TemperatureRepositoryImpl.isPlausibleReading('batFaehrweg', 0), isTrue);
+    });
+  });
+
   group('TemperatureRepositoryImpl', () {
     test('should start with empty data', () {
       // Act & Assert
