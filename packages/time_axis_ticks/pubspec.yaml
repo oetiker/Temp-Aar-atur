@@ -1,0 +1,21 @@
+name: time_axis_ticks
+description: >-
+  Calendar-aware ticks, grid lines and labels for time axes. Picks the densest
+  grid whose labels fit, by measuring the real label text, and formats labels
+  by context (a day name at midnight, the month on the 1st, the year in January).
+version: 0.1.0
+publish_to: none # Remove before the first publish to pub.dev.
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  intl: ^0.20.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

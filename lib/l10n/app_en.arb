@@ -12,6 +12,10 @@
   "@historyTab": {
     "description": "Label for historical chart tab"
   },
+  "jumpToToday": "Today",
+  "@jumpToToday": {
+    "description": "Button in the history chart that jumps back to the current time, keeping the zoom level"
+  },
   "infoTab": "Info",
   "@infoTab": {
     "description": "Label for information tab"
@@ -102,8 +106,17 @@
   "@aboutApp": {
     "description": "Title for the about section"
   },
-  "aboutText": "The temperature of the Aare in Olten is naturally not massively different from Solothurn or Aarau, but I've always been bothered by the fact that the federal government doesn't operate a [hydrological data station](https://www.hydrodaten.admin.ch/) on the Aare in Olten, only on the Dünnern.\n\nI therefore built my own small temperature measuring station with two temperature sensors and deposited it on the banks of the Aare. One sensor measures the ambient temperature, the other lies about 40 cm below the water surface.\n\nThe measuring device works with a 3000 mAh Li-Ion battery. Thanks to sophisticated programming, it can measure temperatures every few minutes for many weeks and send the results to the server via LoRaWAN. The [app](https://github.com/oetiker/Temp-Aar-atur) gets its data directly from the server and prepares it locally for display.\n\nHave fun swimming in the Aare!\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)",
+  "aboutText": "The temperature of the Aare in Olten is naturally not massively different from Solothurn or Aarau, but I've always been bothered by the fact that the federal government doesn't operate a [hydrological data station](https://www.hydrodaten.admin.ch/) on the Aare in Olten, only on the Dünnern.\n\nI therefore installed my own small measuring station on the banks of the Aare: a [Dragino SN50v3-LS](https://docs.dragino.com/docs/LoRaWAN-End-Node/io-controllers-sensor-nodes/sn50v3-lbsn50v3-ls/) LoRaWAN sensor node with two temperature sensors. One sensor measures the ambient temperature, the other lies about 40 cm below the water surface.\n\nThe sensor node is powered by a small solar panel and a 3000 mAh Li-Ion battery, so it runs without battery changes. It measures the temperatures every few minutes and sends the results to the server via LoRaWAN. The [app](https://github.com/oetiker/Temp-Aar-atur) gets its data directly from the server and prepares it locally for display.\n\nHave fun swimming in the Aare!\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)",
   "@aboutText": {
     "description": "The full about text explaining the app and temperature station"
+  },
+  "chartCalendarWeek": "Wk {week}",
+  "@chartCalendarWeek": {
+    "description": "Short label for an ISO calendar week on the chart's time axis",
+    "placeholders": {
+      "week": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../services/temperature_service.dart';
 import '../../../core/utils/size_config.dart';
 import '../../../l10n/app_localizations.dart';
@@ -14,12 +14,12 @@ class TemperaturePresentationModel {
   
   String get currentWaterTemperatureText {
     final temp = _temperatureService.currentWaterTemperature;
-    return temp != null ? "${temp.toStringAsFixed(1)} °C" : "? °C";
+    return temp != null ? "${temp.toStringAsFixed(1)} °C" : "? °C";
   }
   
   String get currentAirTemperatureText {
     final temp = _temperatureService.currentAirTemperature;
-    return temp != null ? "${temp.toStringAsFixed(1)} °C" : "? °C";
+    return temp != null ? "${temp.toStringAsFixed(1)} °C" : "? °C";
   }
   
   String get batteryInfoText {

@@ -83,7 +83,7 @@ flutter build web            # Build web version
 
 ### Testing
 ```bash
-flutter test                 # Run all tests (28 total)
+flutter test                 # Run all tests (43 total)
 flutter test test/services/  # Run service layer tests
 flutter test test/repositories/  # Run repository tests 
 flutter test test/widget_test.dart  # Run widget integration tests
@@ -103,10 +103,12 @@ flutter clean                # Clean build artifacts
 ```
 
 ## Key Dependencies
-- `graphic: ^2.6.0` - Interactive charting library
-- `http: ^1.4.0` - HTTP client for API calls
-- `intl: ^0.20.2` - Internationalization and date formatting
-- `url_launcher: ^6.1.0` - Launch URLs in external browser
+- `material_ui: ^1.13.0` - Material widgets (replaces the deprecated `package:flutter/material.dart` since Flutter 3.47)
+- `graphic: ^2.7.0` - Interactive charting library
+- `http: ^1.7.0` - HTTP client for API calls
+- `intl: ^0.20.3` - Internationalization and date formatting
+- `url_launcher: ^6.3.3` - Launch URLs in external browser
+- `flutter_markdown_plus: ^1.1.0` - Markdown rendering for the info tab
 
 ## Development Notes
 
@@ -132,7 +134,7 @@ flutter clean                # Clean build artifacts
 - Date/time data stored as DateTime objects, numeric values as doubles
 
 ### Testing Infrastructure
-- Comprehensive test suite with 28 passing tests
+- Comprehensive test suite with 43 passing tests
 - Mock repository for reliable unit testing
 - Service locator testing with dependency injection
 - Widget tests covering UI flows and accessibility

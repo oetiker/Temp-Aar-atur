@@ -1,12 +1,12 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'dart:math';
+import 'package:material_ui/material_ui.dart';
 import 'package:graphic/graphic.dart';
 import '../services/temperature_service.dart';
 import '../services/temperature_repository_impl.dart';
 import '../../../l10n/app_localizations.dart';
 import 'temperature_chart.dart';
 import 'chart_gesture_handler.dart';
-import '../services/chart_data_manager.dart';
 
 class DataChart extends StatefulWidget {
   final TemperatureService? temperatureService;
@@ -20,29 +20,21 @@ class DataChart extends StatefulWidget {
 class _DataChartState extends State<DataChart> {
   late TemperatureService _tempService;
   bool _loading = true;
-  bool _dataLoadInProgress = false;
   late DateTime _minTime;
   late DateTime _maxTime;
   final Duration _window = const Duration(days: 7);
   late ChartGestureHandler _gestureHandler;
-  late ChartDataManager _chartDataManager;
   final _gestureStream = StreamController<GestureEvent>.broadcast();
-  Timer? _debounceTimer;
-  DateTime? _pendingMinTime;
-  DateTime? _pendingMaxTime;
 
   @override
   void initState() {
     super.initState();
     _tempService = widget.temperatureService ?? TemperatureService();
-    _chartDataManager = ChartDataManager(_tempService);
     final now = DateTime.now();
     _maxTime = now;
     _minTime = now.subtract(_window);
     _gestureHandler = ChartGestureHandler(
-      chartDataManager: _chartDataManager,
       onTimeRangeChanged: _onTimeRangeChanged,
-      onLoadingChanged: (bool _) {},
     );
     _gestureStream.stream.listen(_handleGesture);
     
@@ -67,35 +59,20 @@ class _DataChartState extends State<DataChart> {
   void _onTimeRangeChanged(DateTime newMin, DateTime newMax) {
     // Check if the time range is essentially the same (within 1 second tolerance)
     if (_timeRangesEqual(newMin, newMax, _minTime, _maxTime)) {
-        debugPrint('DataChart: Ignoring duplicate time range change');
       return;
     }
 
-      debugPrint('DataChart._onTimeRangeChanged: ${newMin.toIso8601String()} -> ${newMax.toIso8601String()}');
-    
-    // Update UI immediately for responsive visual feedback
     setState(() {
       _minTime = newMin;
       _maxTime = newMax;
     });
-    
-    // Store pending time range for data loading
-    _pendingMinTime = newMin;
-    _pendingMaxTime = newMax;
-    
-    // Cancel previous debounce timer
-    _debounceTimer?.cancel();
-    
-    // Use shorter debounce for better responsiveness during panning
-    final timeSpan = newMax.difference(newMin);
-    final debounceDelay = timeSpan.inDays > 180 ? 400 : 150; // 400ms for >6 months, 150ms otherwise
-    
-      debugPrint('DataChart: Using ${debounceDelay}ms debounce for ${timeSpan.inDays} day span');
-    
-    // Set debounce timer for data loading only
-    _debounceTimer = Timer(Duration(milliseconds: debounceDelay), () {
-      _loadDataForTimeRange(_pendingMinTime!, _pendingMaxTime!);
-    });
+
+    // Request the view plus half a view on each side. This is cheap to call on
+    // every frame: the repository loads fixed blocks, each at most once, and
+    // serves the most recently requested view first. Each arriving block
+    // triggers a redraw through the data-updated callback.
+    final margin = newMax.difference(newMin) ~/ 2;
+    _tempService.load(newMin.subtract(margin), newMax.add(margin));
   }
 
   bool _timeRangesEqual(DateTime newMin, DateTime newMax, DateTime currentMin, DateTime currentMax) {
@@ -104,34 +81,21 @@ class _DataChartState extends State<DataChart> {
            (newMax.difference(currentMax).abs() < tolerance);
   }
 
-  Future<void> _loadDataForTimeRange(DateTime newMin, DateTime newMax) async {
-    if (!mounted) return;
-    
-    // Prevent overlapping data loads
-    if (_dataLoadInProgress) {
-        debugPrint('DataChart: Data load already in progress, skipping');
-      return;
-    }
-
-      debugPrint('DataChart: Loading data for debounced time range change');
-    _dataLoadInProgress = true;
-    
-    try {
-        debugPrint('DataChart: calling temperatureService.load()');
-      await _tempService.load(newMin, newMax);
-      
-      if (mounted) {
-          debugPrint('DataChart: Data loading completed, triggering chart update');
-        // Trigger a rebuild to display the new data
-        setState(() {
-          // Data has been loaded, charts need to redraw
-        });
-      }
-    } finally {
-      _dataLoadInProgress = false;
-    }
+  /// True when the visible window ends noticeably before the present.
+  bool get _isAwayFromNow {
+    final span = _maxTime.difference(_minTime);
+    final tolerance = Duration(
+      milliseconds: max(const Duration(minutes: 5).inMilliseconds, span.inMilliseconds ~/ 50),
+    );
+    return DateTime.now().difference(_maxTime) > tolerance;
   }
 
+  /// Moves the window back to the present, keeping the current zoom level.
+  void _jumpToNow() {
+    final span = _maxTime.difference(_minTime);
+    final now = DateTime.now();
+    _onTimeRangeChanged(now.subtract(span), now);
+  }
 
   void _handleGesture(GestureEvent event) {
     final screenSize = MediaQuery.of(context).size;
@@ -149,7 +113,6 @@ class _DataChartState extends State<DataChart> {
 
   @override
   void dispose() {
-    _debounceTimer?.cancel();
     _gestureStream.close();
     // Clear the callback when widget is disposed
     TemperatureRepositoryImpl.clearDataUpdatedCallback();
@@ -174,6 +137,7 @@ class _DataChartState extends State<DataChart> {
             minTime: _minTime,
             maxTime: _maxTime,
             gestureStream: _gestureStream,
+            onToday: _isAwayFromNow ? _jumpToNow : null,
           ),
         ),
         Flexible(

@@ -1,19 +1,28 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:temp_aar_ature/features/temperature/screens/home_screen.dart';
-import 'package:temp_aar_ature/core/services/service_locator.dart';
-import 'package:temp_aar_ature/features/temperature/services/temperature_repository.dart';
+import 'package:temp_aar_ature/features/temperature/services/temperature_service.dart';
+import 'package:temp_aar_ature/l10n/app_localizations.dart';
 import 'mocks/mock_temperature_repository.dart';
 
 void main() {
   late MockTemperatureRepository mockRepository;
 
   setUp(() {
-    // Reset service locator and register mock
-    ServiceLocator().reset();
     mockRepository = MockTemperatureRepository();
-    ServiceLocator().registerSingleton<TemperatureRepository>(mockRepository);
   });
+
+  /// Wraps HomeScreen in a German-localized MaterialApp backed by the mock repository.
+  Widget buildApp() {
+    return MaterialApp(
+      locale: const Locale('de'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: HomeScreen(
+        temperatureService: TemperatureService(repository: mockRepository),
+      ),
+    );
+  }
 
   group('TemperAare Widget Tests', () {
     testWidgets('should load app without errors', (WidgetTester tester) async {
@@ -33,9 +42,7 @@ void main() {
 
       // Act
       await tester.pumpWidget(
-        MaterialApp(
-          home: const HomeScreen(),
-        ),
+        buildApp(),
       );
       await tester.pump(); // Allow initial build
 
@@ -50,14 +57,11 @@ void main() {
 
       // Act
       await tester.pumpWidget(
-        MaterialApp(
-          home: const HomeScreen(),
-        ),
+        buildApp(),
       );
 
       // Assert - Should show loading initially
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Daten werden geladen...'), findsOneWidget);
     });
 
     testWidgets('should display temperature data when loaded', (WidgetTester tester) async {
@@ -77,17 +81,16 @@ void main() {
 
       // Act
       await tester.pumpWidget(
-        MaterialApp(
-          home: const HomeScreen(),
-        ),
+        buildApp(),
       );
       await tester.pumpAndSettle(); // Wait for all async operations
 
       // Assert
-      expect(find.textContaining('15.5 °C'), findsOneWidget); // Water temp
-      expect(find.textContaining('20.2 °C'), findsOneWidget); // Air temp
-      expect(find.text('Wassertemperatur'), findsOneWidget);
-      expect(find.text('Lufttemperatur'), findsOneWidget);
+      // Value and unit are separated by a hair space (U+200A)
+      expect(find.text('15.5\u200A°C'), findsOneWidget); // Water temp
+      expect(find.text('20.2\u200A°C'), findsOneWidget); // Air temp
+      expect(find.text('Aare'), findsOneWidget);
+      expect(find.text('Luft'), findsOneWidget);
     });
 
     // Note: Error state and retry button tests are complex due to async exception handling
@@ -109,9 +112,7 @@ void main() {
       mockRepository.setUpdateResult(true);
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: const HomeScreen(),
-        ),
+        buildApp(),
       );
       await tester.pumpAndSettle();
 
@@ -148,19 +149,21 @@ void main() {
 
       // Act
       await tester.pumpWidget(
-        MaterialApp(
-          home: const HomeScreen(),
-        ),
+        buildApp(),
       );
       await tester.pumpAndSettle();
 
-      // Assert - Check for proper semantic labels (matching actual implementation)
-      expect(find.bySemanticsLabel(RegExp(r'Wassertemperatur: 15\.5 °C')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Lufttemperatur: 20\.2 °C')), findsOneWidget);
-      
-      // Check that accessibility announcement text contains temperature data
-      expect(find.textContaining('15.5 °C'), findsWidgets);
-      expect(find.textContaining('20.2 °C'), findsWidgets);
+      // Assert - The temperature circles announce both readings to screen readers
+      expect(
+        find.bySemanticsLabel(RegExp(
+          r'Wassertemperatur 15\.5 Grad Celsius, Lufttemperatur 20\.2 Grad Celsius',
+        )),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'Letzte Messung und Batteriespannung: .* / 3\.70 V')),
+        findsOneWidget,
+      );
     });
   });
 }

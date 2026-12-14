@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_de.dart';
@@ -64,7 +64,7 @@ import 'app_localizations_fr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -79,25 +79,22 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('de'),
     Locale('en'),
-    Locale('fr')
+    Locale('fr'),
   ];
 
   /// The title of the application
@@ -117,6 +114,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History'**
   String get historyTab;
+
+  /// Button in the history chart that jumps back to the current time, keeping the zoom level
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get jumpToToday;
 
   /// Label for information tab
   ///
@@ -229,8 +232,14 @@ abstract class AppLocalizations {
   /// The full about text explaining the app and temperature station
   ///
   /// In en, this message translates to:
-  /// **'The temperature of the Aare in Olten is naturally not massively different from Solothurn or Aarau, but I\'ve always been bothered by the fact that the federal government doesn\'t operate a [hydrological data station](https://www.hydrodaten.admin.ch/) on the Aare in Olten, only on the Dünnern.\n\nI therefore built my own small temperature measuring station with two temperature sensors and deposited it on the banks of the Aare. One sensor measures the ambient temperature, the other lies about 40 cm below the water surface.\n\nThe measuring device works with a 3000 mAh Li-Ion battery. Thanks to sophisticated programming, it can measure temperatures every few minutes for many weeks and send the results to the server via LoRaWAN. The [app](https://github.com/oetiker/Temp-Aar-atur) gets its data directly from the server and prepares it locally for display.\n\nHave fun swimming in the Aare!\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)'**
+  /// **'The temperature of the Aare in Olten is naturally not massively different from Solothurn or Aarau, but I\'ve always been bothered by the fact that the federal government doesn\'t operate a [hydrological data station](https://www.hydrodaten.admin.ch/) on the Aare in Olten, only on the Dünnern.\n\nI therefore installed my own small measuring station on the banks of the Aare: a [Dragino SN50v3-LS](https://docs.dragino.com/docs/LoRaWAN-End-Node/io-controllers-sensor-nodes/sn50v3-lbsn50v3-ls/) LoRaWAN sensor node with two temperature sensors. One sensor measures the ambient temperature, the other lies about 40 cm below the water surface.\n\nThe sensor node is powered by a small solar panel and a 3000 mAh Li-Ion battery, so it runs without battery changes. It measures the temperatures every few minutes and sends the results to the server via LoRaWAN. The [app](https://github.com/oetiker/Temp-Aar-atur) gets its data directly from the server and prepares it locally for display.\n\nHave fun swimming in the Aare!\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)'**
   String get aboutText;
+
+  /// Short label for an ISO calendar week on the chart's time axis
+  ///
+  /// In en, this message translates to:
+  /// **'Wk {week}'**
+  String chartCalendarWeek(int week);
 }
 
 class _AppLocalizationsDelegate
@@ -262,8 +271,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

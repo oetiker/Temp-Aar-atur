@@ -2,7 +2,7 @@
 
 Based on the Flutter Style Guide analysis, here are the refactoring tasks to align the TemperAare app with Google's internal Flutter patterns:
 
-## High Priority 🔥
+## High Priority
 
 ### 1. Widget Composition & File Structure
 - [ ] **Break down complex widgets**: Split large widgets into smaller, focused components

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -16,6 +17,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get historyTab => 'Historique';
+
+  @override
+  String get jumpToToday => 'Aujourd\'hui';
 
   @override
   String get infoTab => 'Info';
@@ -80,5 +84,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aboutText =>
-      'La température de l\'Aar à Olten n\'est naturellement pas massivement différente de celle de Soleure ou d\'Aarau, mais j\'ai toujours été dérangé par le fait que la Confédération n\'exploite pas de [station de données hydrologiques](https://www.hydrodaten.admin.ch/) sur l\'Aar à Olten, mais seulement sur la Dünnern.\n\nJ\'ai donc construit ma propre petite station de mesure de température avec deux capteurs de température et l\'ai déposée sur les rives de l\'Aar. Un capteur mesure la température ambiante, l\'autre se trouve à environ 40 cm sous la surface de l\'eau.\n\nL\'appareil de mesure fonctionne avec une batterie Li-Ion de 3000 mAh. Grâce à une programmation sophistiquée, il peut mesurer les températures toutes les quelques minutes pendant de nombreuses semaines et envoyer les résultats au serveur via LoRaWAN. L\'[application](https://github.com/oetiker/Temp-Aar-atur) obtient ses données directement du serveur et les prépare localement pour l\'affichage.\n\nAmusez-vous bien en nageant dans l\'Aar !\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)';
+      'La température de l\'Aar à Olten n\'est naturellement pas massivement différente de celle de Soleure ou d\'Aarau, mais j\'ai toujours été dérangé par le fait que la Confédération n\'exploite pas de [station de données hydrologiques](https://www.hydrodaten.admin.ch/) sur l\'Aar à Olten, mais seulement sur la Dünnern.\n\nJ\'ai donc installé ma propre petite station de mesure sur les rives de l\'Aar : un nœud de capteurs LoRaWAN [Dragino SN50v3-LS](https://docs.dragino.com/docs/LoRaWAN-End-Node/io-controllers-sensor-nodes/sn50v3-lbsn50v3-ls/) équipé de deux capteurs de température. Un capteur mesure la température ambiante, l\'autre se trouve à environ 40 cm sous la surface de l\'eau.\n\nLe nœud de capteurs est alimenté par un petit panneau solaire et une batterie Li-Ion de 3000 mAh, ce qui lui évite tout changement de batterie. Il mesure les températures toutes les quelques minutes et envoie les résultats au serveur via LoRaWAN. L\'[application](https://github.com/oetiker/Temp-Aar-atur) obtient ses données directement du serveur et les prépare localement pour l\'affichage.\n\nAmusez-vous bien en nageant dans l\'Aar !\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)';
+
+  @override
+  String chartCalendarWeek(int week) {
+    return 'S$week';
+  }
 }

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../widgets/temperature_cards_widget.dart';
 import '../services/temperature_service.dart';
 import '../../info/widgets/info_tab_widget.dart';
@@ -8,7 +8,10 @@ import '../widgets/chart_wrapper_widget.dart';
 import '../../../l10n/app_localizations.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// Optional service for dependency injection (tests); a default one is created otherwise.
+  final TemperatureService? temperatureService;
+
+  const HomeScreen({super.key, this.temperatureService});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -60,7 +63,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
-  late final TemperatureService _temperatureService = TemperatureService();
+  late final TemperatureService _temperatureService =
+      widget.temperatureService ?? TemperatureService();
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +83,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.appTitle, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
+        backgroundColor: Colors.black.withValues(alpha: 0.4),
         elevation: 0,
       ),
       body: Stack(

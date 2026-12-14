@@ -1,19 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:graphic/graphic.dart';
-import '../services/chart_data_manager.dart';
 
 class ChartGestureHandler {
-  final ChartDataManager chartDataManager;
+  /// Receives every new time window; loading data for it is the caller's job.
   final Function(DateTime, DateTime) onTimeRangeChanged;
-  final Function(bool) onLoadingChanged;
-  
-  DateTime _lastDataLoadRequest = DateTime.fromMillisecondsSinceEpoch(0);
-  static const Duration _dataLoadThrottle = Duration(milliseconds: 800);
 
   ChartGestureHandler({
-    required this.chartDataManager,
     required this.onTimeRangeChanged,
-    required this.onLoadingChanged,
   });
 
   void handleGesture(GestureEvent event, DateTime minTime, DateTime maxTime, Size screenSize) {
@@ -21,14 +14,13 @@ class ChartGestureHandler {
     
     if (gesture.details == null) return;
     
-    dynamic details = gesture.details;
-    final detailsType = details.runtimeType.toString();
-    
-      debugPrint('Gesture type: $detailsType');
-    
-    if (detailsType == 'ScaleUpdateDetails') {
+    final details = gesture.details;
+
+    // Use type checks, not runtimeType names: release builds minify class
+    // names (e.g. "minified:Dk"), so string comparisons never match there.
+    if (details is ScaleUpdateDetails) {
       _processScaleGesture(details, minTime, maxTime, screenSize);
-    } else if (detailsType == 'DragUpdateDetails') {
+    } else if (details is DragUpdateDetails) {
       _processDragGesture(details, minTime, maxTime, screenSize);
     }
   }
@@ -66,7 +58,6 @@ class ChartGestureHandler {
         debugPrint('                  ${maxTime.toIso8601String()} -> ${newMaxTime.toIso8601String()}');
       
       onTimeRangeChanged(newMinTime, newMaxTime);
-      _checkDataLoading(newMinTime, newMaxTime, minTime, maxTime);
     } catch (e) {
         debugPrint('Gesture handling error: $e');
     }
@@ -95,7 +86,6 @@ class ChartGestureHandler {
       }
       
       onTimeRangeChanged(newMinTime, newMaxTime);
-      _checkDataLoading(newMinTime, newMaxTime, minTime, maxTime);
     } catch (e) {
         debugPrint('Drag gesture handling error: $e');
     }
@@ -166,22 +156,5 @@ class ChartGestureHandler {
     }
     
     return {'min': newMinTime, 'max': newMaxTime};
-  }
-
-  void _checkDataLoading(DateTime newMinTime, DateTime newMaxTime, DateTime previousMinTime, DateTime previousMaxTime) async {
-    final now = DateTime.now();
-    if (now.difference(_lastDataLoadRequest) > _dataLoadThrottle) {
-      if (chartDataManager.needsMoreData(newMinTime, newMaxTime)) {
-        _lastDataLoadRequest = now;
-        onLoadingChanged(true);
-        await chartDataManager.handleChartNavigation(
-          newMinTime, 
-          newMaxTime,
-          previousMinTime: previousMinTime,
-          previousMaxTime: previousMaxTime,
-        );
-        onLoadingChanged(false);
-      }
-    }
   }
 }

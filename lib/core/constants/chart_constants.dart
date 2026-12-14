@@ -9,10 +9,10 @@ class ChartConstants {
   static const double chartRightMargin = 10.0;      // Chart container right
   
   // Chart internal padding
-  static const double chartInsetLeft = 12.0;        // Chart content left padding
+  static const double chartInsetLeft = 18.0;        // Chart content left padding
   static const double chartInsetTop = 6.0;          // Chart content top padding  
   static const double chartInsetRight = 6.0;        // Chart content right padding
-  static const double chartInsetBottom = 10.0;      // Chart content bottom padding
+  static const double chartInsetBottom = 14.0;      // Chart content bottom padding
   
   // Chart text sizing
   static const double titleSize = 20.0;

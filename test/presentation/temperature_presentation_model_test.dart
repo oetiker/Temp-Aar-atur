@@ -1,9 +1,30 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:temp_aar_ature/features/temperature/models/temperature_presentation_model.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_service.dart';
-import 'package:temp_aar_ature/core/services/service_locator.dart';
-import 'package:temp_aar_ature/features/temperature/services/temperature_repository.dart';
+import 'package:temp_aar_ature/l10n/app_localizations.dart';
 import '../mocks/mock_temperature_repository.dart';
+
+/// The app separates value and unit with a hair space (U+200A).
+const String hairSpace = '\u200A';
+
+/// Pumps a minimal localized widget tree (German) and returns its context.
+Future<BuildContext> pumpGermanContext(WidgetTester tester) async {
+  late BuildContext captured;
+  await tester.pumpWidget(
+    Localizations(
+      locale: const Locale('de'),
+      delegates: AppLocalizations.localizationsDelegates,
+      child: Builder(
+        builder: (context) {
+          captured = context;
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
+  return captured;
+}
 
 void main() {
   late TemperaturePresentationModel presentationModel;
@@ -11,17 +32,8 @@ void main() {
   late MockTemperatureRepository mockRepository;
 
   setUp(() {
-    // Reset service locator
-    ServiceLocator().reset();
-    
-    // Create mock repository
     mockRepository = MockTemperatureRepository();
-    
-    // Register mock repository
-    ServiceLocator().registerSingleton<TemperatureRepository>(mockRepository);
-    
-    // Create service and presentation model
-    temperatureService = TemperatureService();
+    temperatureService = TemperatureService(repository: mockRepository);
     presentationModel = TemperaturePresentationModel(temperatureService);
   });
 
@@ -36,7 +48,7 @@ void main() {
       mockRepository.setMockData(mockData);
 
       // Act & Assert
-      expect(presentationModel.currentWaterTemperatureText, equals('15.6 °C'));
+      expect(presentationModel.currentWaterTemperatureText, equals('15.6$hairSpace°C'));
     });
 
     test('should return question mark for water temperature when no data', () {
@@ -44,7 +56,7 @@ void main() {
       mockRepository.setMockData({});
 
       // Act & Assert
-      expect(presentationModel.currentWaterTemperatureText, equals('? °C'));
+      expect(presentationModel.currentWaterTemperatureText, equals('?$hairSpace°C'));
     });
 
     test('should return correct air temperature text', () {
@@ -57,7 +69,7 @@ void main() {
       mockRepository.setMockData(mockData);
 
       // Act & Assert
-      expect(presentationModel.currentAirTemperatureText, equals('20.2 °C'));
+      expect(presentationModel.currentAirTemperatureText, equals('20.2$hairSpace°C'));
     });
 
     test('should return question mark for air temperature when no data', () {
@@ -65,7 +77,7 @@ void main() {
       mockRepository.setMockData({});
 
       // Act & Assert
-      expect(presentationModel.currentAirTemperatureText, equals('? °C'));
+      expect(presentationModel.currentAirTemperatureText, equals('?$hairSpace°C'));
     });
 
     test('should return formatted battery info text', () {
@@ -91,7 +103,7 @@ void main() {
       expect(presentationModel.batteryInfoText, contains('? V'));
     });
 
-    test('should return correct accessibility announcement text', () {
+    testWidgets('should return correct accessibility announcement text', (tester) async {
       // Arrange
       final mockData = {
         'waterTempFaehrweg': [
@@ -103,8 +115,10 @@ void main() {
       };
       mockRepository.setMockData(mockData);
 
+      final context = await pumpGermanContext(tester);
+
       // Act
-      final text = presentationModel.accessibilityAnnouncementText;
+      final text = presentationModel.accessibilityAnnouncementText(context);
 
       // Assert
       expect(text, contains('Temperaturaktualisierung'));
@@ -112,36 +126,40 @@ void main() {
       expect(text, contains('Lufttemperatur 20.2 Grad Celsius'));
     });
 
-    test('should return correct error title when offline', () {
+    testWidgets('should return correct error title when offline', (tester) async {
       // Arrange
       mockRepository.setOfflineStatus(true);
+      final context = await pumpGermanContext(tester);
 
       // Act & Assert
-      expect(presentationModel.errorTitle, equals('Keine Internetverbindung'));
+      expect(presentationModel.errorTitle(context), equals('Keine Internetverbindung'));
     });
 
-    test('should return correct error title when not offline', () {
+    testWidgets('should return correct error title when not offline', (tester) async {
       // Arrange
       mockRepository.setOfflineStatus(false);
+      final context = await pumpGermanContext(tester);
 
       // Act & Assert
-      expect(presentationModel.errorTitle, equals('Fehler beim Laden der Daten'));
+      expect(presentationModel.errorTitle(context), equals('Fehler beim Laden der Daten'));
     });
 
-    test('should return correct error message when offline', () {
+    testWidgets('should return correct error message when offline', (tester) async {
       // Arrange
       mockRepository.setOfflineStatus(true);
+      final context = await pumpGermanContext(tester);
 
       // Act & Assert
-      expect(presentationModel.errorMessage, equals('Bitte überprüfen Sie Ihre Netzwerkverbindung'));
+      expect(presentationModel.errorMessage(context), equals('Bitte überprüfen Sie Ihre Netzwerkverbindung'));
     });
 
-    test('should return correct error message when not offline', () {
+    testWidgets('should return correct error message when not offline', (tester) async {
       // Arrange
       mockRepository.setOfflineStatus(false);
+      final context = await pumpGermanContext(tester);
 
       // Act & Assert
-      expect(presentationModel.errorMessage, equals('Versuchen Sie es erneut oder warten Sie einen Moment'));
+      expect(presentationModel.errorMessage(context), equals('Versuchen Sie es erneut oder warten Sie einen Moment'));
     });
 
     test('should calculate air temp circle size correctly', () {

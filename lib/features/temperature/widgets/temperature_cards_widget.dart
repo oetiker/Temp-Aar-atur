@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' as intl;
 import '../../../core/utils/size_config.dart';
 import '../services/temperature_service.dart';
@@ -83,7 +83,7 @@ class TemperatureCardsWidget extends StatelessWidget {
             ),
             child: BlurShapes.circle(
               width: baseSize / 2.3,
-              text: "${data['airTempFaehrweg']?.last['v']?.toStringAsFixed(1) ?? '?'} °C",
+              text: "${data['airTempFaehrweg']?.last['v']?.toStringAsFixed(1) ?? '?'} °C",
               subtitle: AppLocalizations.of(context)!.airTemperature,
               backgroundColor: const Color.fromRGBO(119, 170, 252, 0.5),
             ),

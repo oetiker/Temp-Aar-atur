@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 /// Calculates nice numbers for [TimeDateNiceConv].
 Map<String, dynamic> linearNiceDates(
   DateTime min,

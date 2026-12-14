@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -16,6 +17,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get historyTab => 'Vergangenheit';
+
+  @override
+  String get jumpToToday => 'Heute';
 
   @override
   String get infoTab => 'Info';
@@ -80,5 +84,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aboutText =>
-      'Die Temperatur der Aare in Olten ist natürlich nicht massiv anders als in Solothurn oder Aarau, aber trotzdem habe ich mich immer daran gestört, dass der Bund in Olten keine [Hydrodaten-Messtation](https://www.hydrodaten.admin.ch/) an der Aare betreibt, sondern nur an der Dünnern.\n\nIch habe daher eine eigene kleine Temperaturmessstation mit zwei Temperatursensoren gebaut und sie am Ufer der Aare deponiert. Der eine Sensor misst die Umgebungstemperatur, der andere liegt ca. 40 cm unter der Wasseroberfläche.\n\nDas Messgerät arbeitet mit einer 3000 mAh-Li-Ion-Batterie. Dank ausgeklügelter Programmierung kann es während vieler Wochen alle paar Minuten die Temperaturen messen und die Resultate via LoRaWAN an den Server senden. Die [App](https://github.com/oetiker/Temp-Aar-atur) bezieht ihre Daten direkt vom Server und bereitet sie lokal für die Darstellung auf.\n\nViel Spass beim Aareschwimmen!\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)';
+      'Die Temperatur der Aare in Olten ist natürlich nicht massiv anders als in Solothurn oder Aarau, aber trotzdem habe ich mich immer daran gestört, dass der Bund in Olten keine [Hydrodaten-Messtation](https://www.hydrodaten.admin.ch/) an der Aare betreibt, sondern nur an der Dünnern.\n\nIch habe daher am Ufer der Aare eine eigene kleine Messstation installiert: einen [Dragino SN50v3-LS](https://docs.dragino.com/docs/LoRaWAN-End-Node/io-controllers-sensor-nodes/sn50v3-lbsn50v3-ls/) LoRaWAN-Sensorknoten mit zwei Temperatursensoren. Der eine Sensor misst die Umgebungstemperatur, der andere liegt ca. 40 cm unter der Wasseroberfläche.\n\nDer Sensorknoten wird von einem kleinen Solarpanel und einer 3000 mAh-Li-Ion-Batterie versorgt und kommt so ohne Batteriewechsel aus. Er misst alle paar Minuten die Temperaturen und sendet die Resultate via LoRaWAN an den Server. Die [App](https://github.com/oetiker/Temp-Aar-atur) bezieht ihre Daten direkt vom Server und bereitet sie lokal für die Darstellung auf.\n\nViel Spass beim Aareschwimmen!\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)';
+
+  @override
+  String chartCalendarWeek(int week) {
+    return 'KW $week';
+  }
 }
