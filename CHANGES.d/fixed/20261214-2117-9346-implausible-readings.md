@@ -1,3 +1,0 @@
-- Implausible sensor readings no longer distort the charts.
-  - de: Unplausible Messwerte des Sensors verzerren die Diagramme nicht mehr.
-  - fr: Les mesures invraisemblables du capteur ne faussent plus les graphiques.

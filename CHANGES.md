@@ -15,3 +15,26 @@ pull request adds its entry as a file in `CHANGES.d/new/`,
 the entries into this file. Each entry carries a German and a French
 translation; the release turns them into the "What's new" text of Google Play
 and the App Store.
+
+## 1.9.0 - 2026-12-14
+
+### New
+
+- The history chart shows the lowest and highest temperature as a band around the average, and leaves a gap where the sensor sent nothing.
+  - de: Der Verlauf zeigt die tiefste und höchste Temperatur als Band um den Mittelwert und lässt Lücken, wo der Sensor nichts gemeldet hat.
+  - fr: L'historique montre la température la plus basse et la plus haute sous forme de bande autour de la moyenne, et laisse un vide là où le capteur n'a rien transmis.
+- In landscape, air and water temperature share one chart.
+  - de: Im Querformat teilen sich Luft- und Wassertemperatur ein Diagramm.
+  - fr: En mode paysage, les températures de l'air et de l'eau partagent un seul graphique.
+
+### Changed
+
+- Panning and zooming the history chart is smooth, even across a whole year.
+  - de: Verschieben und Zoomen im Verlauf ist flüssig, auch über ein ganzes Jahr.
+  - fr: Le déplacement et le zoom dans l'historique sont fluides, même sur une année entière.
+
+### Fixed
+
+- Implausible sensor readings no longer distort the charts.
+  - de: Unplausible Messwerte des Sensors verzerren die Diagramme nicht mehr.
+  - fr: Les mesures invraisemblables du capteur ne faussent plus les graphiques.
