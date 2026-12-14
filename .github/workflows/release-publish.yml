@@ -1,0 +1,54 @@
+name: Publish release (automatic)
+
+# Tags and publishes the release once its pull request merges (D28), and
+# hands its store files to Google Play and the App Store in between.
+#
+# There is deliberately no workflow_dispatch. Publishing should be a
+# consequence of merging a release pull request, never something started from
+# a dropdown.
+on:
+  push:
+    branches: [main]
+    paths:
+      - CHANGES.md
+
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: oposs/repo-infra/.github/workflows/ri-publish-tag.yml@v2
+    permissions:
+      contents: write
+      pull-requests: read
+
+  # TemperAare's own: repo-infra has no store piece.
+  stores:
+    needs: [publish]
+    if: needs.publish.outputs.release_id != ''
+    uses: ./.github/workflows/publish-stores-local.yml
+    permissions:
+      contents: write
+    with:
+      release_id: ${{ needs.publish.outputs.release_id }}
+      tag: ${{ needs.publish.outputs.tag }}
+      head: ${{ needs.publish.outputs.head }}
+    secrets: inherit
+
+  # finalize needs every other job of this file; check verifies it (D30).
+  finalize:
+    needs: [publish, stores]
+    if: needs.publish.outputs.release_id != ''
+    uses: oposs/repo-infra/.github/workflows/ri-publish-finalize.yml@v2
+    permissions:
+      contents: write
+      actions: write
+    with:
+      release_id: ${{ needs.publish.outputs.release_id }}
+      tag: ${{ needs.publish.outputs.tag }}
+      head: ${{ needs.publish.outputs.head }}
+      expected: '[]'
