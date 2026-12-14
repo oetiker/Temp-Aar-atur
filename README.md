@@ -1,10 +1,20 @@
 # TemperAare
 
+[![CI](https://github.com/oetiker/Temp-Aar-atur/actions/workflows/ci.yml/badge.svg)](https://github.com/oetiker/Temp-Aar-atur/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/oetiker/Temp-Aar-atur)](https://github.com/oetiker/Temp-Aar-atur/releases/latest)
+
 Live temperature tracking for the Aare River in Olten, Switzerland.
 
 ## Overview
 
 TemperAare is a Flutter mobile application that displays live temperature data for the Aare River in Olten. The app fetches temperature readings from a custom IoT sensor station and displays both air and water temperatures in a visual interface with historical charts.
+
+<img src="docs/screenshot.png" alt="TemperAare showing the current air and Aare temperature over a photo of Olten" width="300">
+
+## Install
+
+- iPhone and iPad: [App Store](https://apps.apple.com/ch/app/temperaare/id1470201037)
+- Android: [Google Play](https://play.google.com/store/apps/details?id=ch.oetiker.temp_aar_ature)
 
 ## Features
 
@@ -27,8 +37,8 @@ TemperAare is a Flutter mobile application that displays live temperature data f
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd temperaare
+git clone https://github.com/oetiker/Temp-Aar-atur.git
+cd Temp-Aar-atur
 
 # Install dependencies
 flutter pub get
@@ -40,227 +50,50 @@ flutter run
 ### Testing
 
 ```bash
-# Run all tests
+# Run the tests (the ones tagged network call the live API)
 flutter test
 
 # Run static analysis
 flutter analyze
 
 # Format code
-flutter format .
+dart format .
 ```
 
-## App Store Release Instructions
+## Releasing
 
-### Google Play Store Release
+A release is two clicks in GitHub. Merging the release pull request puts the
+new version on Google Play (production, all users) and submits it to App Store
+review, released automatically once Apple approves it.
 
-#### Prerequisites
-1. **Google Play Developer Account**: You need a Google Play Console developer account ($25 one-time fee)
-2. **App Signing**: Enable Google Play App Signing for security
+1. **Every pull request adds a changelog fragment** under `CHANGES.d/new/`,
+   `CHANGES.d/changed/` or `CHANGES.d/fixed/`. Each entry is written in
+   English, with one German and one French translation:
 
-#### Build Process
-```bash
-# 1. Update version in pubspec.yaml
-# version: 1.8.0+17 (increment build number)
+   ```markdown
+   - Charts load faster when zooming out to a year.
+     - de: Diagramme laden beim Herauszoomen auf ein Jahr schneller.
+     - fr: Les graphiques se chargent plus vite en vue annuelle.
+   ```
 
-# 2. Build release App Bundle (recommended)
-flutter build appbundle
+   The entries become the "What's new" text in the stores, so write them for
+   app users. [CHANGES.d/README.md](CHANGES.d/README.md) explains the file
+   names; CI refuses an entry without both translations and notes longer than
+   Google Play's 500 characters per language.
+2. **Dispatch *Create release PR*** under Actions and choose the release type
+   (bugfix, feature or major). It rolls the fragments into `CHANGES.md`, sets
+   the version in `pubspec.yaml`, builds the signed Android App Bundle and
+   App Store package, and opens the release pull request.
+3. **Merge the release pull request.** *Publish release* tags it, uploads the
+   bundle to Google Play and the package to App Store Connect with the notes
+   for each listing language (English where a translation is missing), and
+   then publishes the GitHub release.
 
-# Alternative: Build split APKs per architecture (smaller downloads)
-flutter build apk --split-per-abi
+Apple's review runs after the GitHub release is public. Its result arrives by
+email and shows in App Store Connect under the app's version; a rejection is
+answered there, and the fix goes out as the next release.
 
-# For additional security (optional)
-flutter build appbundle --obfuscate --split-debug-info=<directory>
-```
-
-#### Release Steps
-1. **Prepare Release Assets**:
-   - App icon: 512x512 PNG (already configured in `pubspec.yaml`)
-   - Screenshots: Various device sizes (phone, tablet)
-   - Feature graphic: 1024x500 PNG
-   - App description in multiple languages
-
-2. **Google Play Console Setup**:
-   - Create new app in Play Console
-   - Configure app details (name, description, category)
-   - Set up content rating questionnaire
-   - Configure pricing and distribution
-
-3. **Upload Build**:
-   - Go to "Release" → "Production"
-   - Upload the AAB file from `build/app/outputs/bundle/release/`
-   - Fill in release notes
-   - Submit for review
-
-4. **Required Permissions** (automatically handled by Flutter):
-   - Internet access for API calls
-   - Network state for connectivity checks
-
-#### Android App Signing Setup
-1. **Create Upload Keystore**:
-```bash
-keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA \
-        -keysize 2048 -validity 10000 -alias upload
-```
-
-2. **Create key.properties file** (in `android/` directory):
-```
-storePassword=<password-from-previous-step>
-keyPassword=<password-from-previous-step>
-keyAlias=upload
-storeFile=<location-of-the-key-store-file>
-```
-
-3. **Configure build.gradle** (in `android/app/build.gradle.kts` or `.gradle`):
-   - Load keystore properties
-   - Configure signing in android block
-   - **Important**: Keep `key.properties` private and out of version control
-
-#### Key Files for Android Release
-- `android/app/build.gradle` - Version codes and signing config
-- `android/app/src/main/AndroidManifest.xml` - App permissions and metadata
-- `android/key.properties` - Signing key configuration (create this file, don't commit)
-
-### Apple App Store Release
-
-#### Prerequisites
-1. **Apple Developer Account**: Active Apple Developer Program membership ($99/year)
-2. **Xcode**: Latest version installed on macOS
-3. **Certificates and Provisioning Profiles**: Set up in Apple Developer portal
-
-#### Build Process
-```bash
-# 1. Update version in pubspec.yaml
-# version: 1.8.0+17
-
-# 2. Build iOS App Archive (recommended method)
-flutter build ipa
-
-# For additional security (optional)
-flutter build ipa --obfuscate --split-debug-info=<directory>
-
-# Alternative: Traditional Xcode build
-flutter build ios --release
-open ios/Runner.xcworkspace
-```
-
-#### Release Steps
-1. **Xcode Configuration**:
-   - Open `ios/Runner.xcworkspace` in Xcode
-   - Select "Runner" project → "Signing & Capabilities"
-   - Configure Team and Bundle Identifier
-   - Ensure "Automatically manage signing" is enabled
-
-2. **Upload to App Store Connect**:
-   - **Method 1 (Recommended)**: `flutter build ipa` creates build at `build/ios/ipa/*.ipa`
-   - **Method 2**: Use Xcode → Product → Archive → Organizer → "Distribute App"
-   - **Method 3**: Use Apple Transporter app or command line `xcrun altool`
-
-3. **App Store Connect Setup**:
-   - Create new app in App Store Connect with unique Bundle ID
-   - Configure app information, pricing, and availability
-   - Add app screenshots (required sizes: iPhone, iPad if supported)
-   - Write app description and keywords
-   - Set age rating and content warnings
-   - Ensure minimum iOS deployment target is iOS 12 or later
-
-4. **TestFlight and Review**:
-   - Optionally test with TestFlight for internal/external testing
-   - Submit for App Store review (typically 1-7 days)
-   - Must comply with Apple's App Review Guidelines
-
-#### Key Files for iOS Release
-- `ios/Runner/Info.plist` - App configuration and permissions
-- `ios/Runner.xcodeproj/project.pbxproj` - Project settings
-- `ios/Runner/Assets.xcassets/` - App icons and launch images
-
-### Version Management
-
-Update version numbers in these files before each release:
-- `pubspec.yaml`: `version: X.Y.Z+BUILD_NUMBER`
-- Android: `android/app/build.gradle` (versionCode, versionName)
-- iOS: Xcode project settings (automatically synced from pubspec.yaml)
-
-### Release Checklist
-
-#### Pre-Release
-- [ ] Update version numbers
-- [ ] Run full test suite: `flutter test`
-- [ ] Verify analytics and crash reporting
-- [ ] Test on multiple devices/simulators
-- [ ] Update app store descriptions and screenshots
-- [ ] Verify deep links and URL handling work correctly
-
-#### Android Release
-- [ ] Set up app signing keystore and key.properties
-- [ ] Build signed AAB: `flutter build appbundle`
-- [ ] Test release build on device
-- [ ] Upload to Play Console internal testing
-- [ ] Promote to production after testing
-- [ ] Monitor Play Console for crashes
-
-#### iOS Release  
-- [ ] Configure Bundle ID and signing in Xcode
-- [ ] Build IPA: `flutter build ipa`
-- [ ] Upload to App Store Connect via Transporter/Xcode
-- [ ] Test with TestFlight (optional)
-- [ ] Submit for App Store review
-- [ ] Monitor App Store Connect for issues
-
-### App Store Optimization (ASO)
-
-#### Keywords and Description
-- **Primary Keywords**: temperature, Aare, river, Olten, Switzerland, water temperature
-- **App Title**: "TemperAare - Aare Temperature"
-- **Subtitle**: "Live river temperature in Olten"
-
-#### Screenshots
-- Show main temperature display
-- Display historical charts
-- Highlight multilingual support
-- Include both portrait and landscape views
-
-### Localization
-
-The app supports multiple languages:
-- **German** (de): Primary language
-- **English** (en): International audience  
-- **French** (fr): Swiss French speakers
-
-Update localization files in `lib/l10n/` before release.
-
-### Testing Release Builds
-
-#### Android Testing
-```bash
-# Test app bundle offline using bundletool
-java -jar bundletool.jar build-apks --bundle=build/app/outputs/bundle/release/app.aab --output=my_app.apks
-java -jar bundletool.jar install-apks --apks=my_app.apks
-```
-
-#### iOS Testing
-```bash
-# Test the built IPA file
-# Upload to App Store Connect and use TestFlight for testing
-```
-
-### Troubleshooting
-
-#### Common Build Issues
-- **Android**: Ensure `android/key.properties` is configured for signing
-- **iOS**: Check certificates and provisioning profiles in Xcode
-- **Dependencies**: Run `flutter pub get` and `flutter clean` if needed
-- **Build failures**: Try `flutter clean` then rebuild
-- **Signing issues**: Verify keystore passwords and file paths
-
-#### Store Rejection Issues
-- **Permissions**: Ensure only necessary permissions are requested
-- **Content**: App must comply with store content policies
-- **Functionality**: App must work as described in store listing
-
-### Support and Maintenance
-
-- Monitor app store reviews and ratings
-- Update temperature data API endpoints if needed
-- Regular dependency updates: `flutter pub upgrade`
-- Test app functionality after iOS/Android system updates
+The build number is `major*10000 + minor*100 + patch` (1.9.0 is 10900), the
+same on both stores. The build scripts are in `tool/release/` and the store
+lanes in `fastlane/Fastfile`; both run on a Mac too, with the secrets the
+workflows take from the repository settings in the environment.

@@ -1,0 +1,4 @@
+tags:
+  # Tests that call the live temperaare.ch API. CI runs
+  # `flutter test --exclude-tags network`, so an outage cannot block a merge.
+  network:

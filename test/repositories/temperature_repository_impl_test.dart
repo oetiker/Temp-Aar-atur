@@ -58,7 +58,7 @@ void main() {
       // Both should succeed since they return early on short intervals
       expect(result1, isA<bool>());
       expect(result2, isA<bool>());
-    });
+    }, tags: ['network']); // calls the live temperaare.ch API
 
     // Note: Comprehensive HTTP testing would require:
     // 1. HTTP mocking (like package:mockito with http.Client)

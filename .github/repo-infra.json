@@ -1,0 +1,16 @@
+{
+  "moving_major_tag": false,
+  "version_files": [
+    {
+      "path": "pubspec.yaml",
+      "pattern": "^version:\\s*[0-9]+\\.[0-9]+\\.[0-9]+",
+      "replacement": "version: $VERSION",
+      "verify": "^version: $VERSION$"
+    }
+  ],
+  "release_assets": [
+    "temperaare-*.aab",
+    "temperaare-*.ipa",
+    "whatsnew-*.txt"
+  ]
+}

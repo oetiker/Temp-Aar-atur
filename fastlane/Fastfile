@@ -1,0 +1,177 @@
+# Hands a finished release to Google Play and the App Store.
+#
+# The builds are made before the merge by tool/release/build-*.sh and
+# attached to the draft GitHub release; publish-stores-local.yml downloads
+# them and runs these lanes after the merge. fastlane builds nothing.
+#
+# Everything comes from the environment, nothing is stored in the repository:
+#
+#   android publish   AAB, VERSION_CODE, NOTES_DIR, PLAY_SERVICE_ACCOUNT_JSON
+#                     TRACK (default production)
+#   ios publish       IPA, VERSION, NOTES_DIR, ASC_KEY_P8, ASC_KEY_ID,
+#                     ASC_ISSUER; SUBMIT=0 uploads and sets the notes without
+#                     submitting for review (local proof only)
+#
+# NOTES_DIR holds whatsnew-<lang>.txt (en, de, fr) from
+# tool/release/whatsnew.dart. Each store listing language gets the text of its
+# language prefix, English when there is none (plan Decision 12).
+#
+# Both lanes may run again after a partial failure: a build the store already
+# has is not uploaded a second time.
+
+require "tmpdir"
+
+opt_out_usage
+
+PLAY_PACKAGE = "ch.oetiker.temp_aar_ature"
+APP_BUNDLE_ID = "ch.oetiker.temperaare"
+
+# App Store states of a version that has been submitted already.
+SUBMITTED_STATES = %w[
+  WAITING_FOR_REVIEW IN_REVIEW ACCEPTED PENDING_DEVELOPER_RELEASE
+  PENDING_APPLE_RELEASE PROCESSING_FOR_DISTRIBUTION READY_FOR_DISTRIBUTION
+  READY_FOR_SALE PROCESSING_FOR_APP_STORE
+].freeze
+
+def need(name)
+  value = ENV[name].to_s
+  UI.user_error!("#{name} is empty or unset") if value.strip.empty?
+  value
+end
+
+# The notes text for a store locale such as de-DE, fr-CA or en-US.
+def notes_for(locale, notes_dir)
+  language = locale.split(/[-_]/).first.downcase
+  path = File.join(notes_dir, "whatsnew-#{language}.txt")
+  path = File.join(notes_dir, "whatsnew-en.txt") unless File.exist?(path)
+  File.read(path, encoding: "UTF-8").strip
+end
+
+platform :android do
+  desc "Release the bundle on Google Play with per-language notes"
+  lane :publish do
+    aab = need("AAB")
+    version_code = Integer(need("VERSION_CODE"))
+    notes_dir = need("NOTES_DIR")
+    json_key = need("PLAY_SERVICE_ACCOUNT_JSON")
+    track = ENV["TRACK"].to_s.empty? ? "production" : ENV["TRACK"]
+
+    require "supply"
+    client = Supply::Client.make_from_config(params: { json_key_data: json_key, timeout: 300 })
+    client.begin_edit(package_name: PLAY_PACKAGE)
+    begin
+      locales = client.listings.map(&:language)
+      uploaded = client.aab_version_codes.map(&:to_i)
+      holding = client.tracks.select do |t|
+        (t.releases || []).any? { |r| (r.version_codes || []).map(&:to_i).include?(version_code) }
+      end.map(&:track)
+    ensure
+      client.abort_current_edit
+    end
+    UI.message("Play listing languages: #{locales.join(', ')}")
+
+    if holding.include?(track)
+      UI.success("Version code #{version_code} is already on track #{track}; nothing to do")
+      next
+    end
+
+    metadata = Dir.mktmpdir("play-metadata")
+    locales.each do |locale|
+      dir = File.join(metadata, locale, "changelogs")
+      FileUtils.mkdir_p(dir)
+      File.write(File.join(dir, "#{version_code}.txt"), notes_for(locale, notes_dir))
+    end
+
+    common = {
+      package_name: PLAY_PACKAGE,
+      json_key_data: json_key,
+      metadata_path: metadata,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_apk: true,
+      release_status: "completed"
+    }
+
+    if uploaded.include?(version_code) && !holding.empty?
+      # An earlier run put the bundle on another track: move it over.
+      UI.important("Version code #{version_code} is on #{holding.join(', ')}; promoting it to #{track}")
+      upload_to_play_store(common.merge(
+        track: holding.first,
+        track_promote_to: track,
+        version_code: version_code,
+        skip_upload_aab: true
+      ))
+    else
+      upload_to_play_store(common.merge(track: track, aab: aab))
+    end
+  end
+end
+
+platform :ios do
+  desc "Upload the package and submit it for App Store review with automatic release"
+  lane :publish do
+    ipa = need("IPA")
+    version = need("VERSION")
+    notes_dir = need("NOTES_DIR")
+    submit = ENV["SUBMIT"] != "0"
+
+    app_store_connect_api_key(
+      key_id: need("ASC_KEY_ID"),
+      issuer_id: need("ASC_ISSUER"),
+      key_content: need("ASC_KEY_P8"),
+      in_house: false
+    )
+
+    app = Spaceship::ConnectAPI::App.find(APP_BUNDLE_ID)
+    UI.user_error!("No App Store Connect app with bundle id #{APP_BUNDLE_ID}") unless app
+
+    existing = app.get_app_store_versions(filter: { versionString: version, platform: "IOS" }).first
+    if existing
+      state = existing.app_version_state || existing.app_store_state
+      if SUBMITTED_STATES.include?(state)
+        UI.success("Version #{version} is already submitted (#{state}); nothing to do")
+        next
+      end
+    end
+
+    locales = app.fetch_latest_app_info.get_app_info_localizations.map(&:locale)
+    UI.message("App Store listing languages: #{locales.join(', ')}")
+    release_notes = locales.to_h { |locale| [locale, notes_for(locale, notes_dir)] }
+
+    build_number = FastlaneCore::IpaFileAnalyser.fetch_app_build(ipa)
+    already_uploaded = !Spaceship::ConnectAPI::Build.all(
+      app_id: app.id, version: version, build_number: build_number, platform: "IOS"
+    ).empty?
+    UI.important("Build #{build_number} is already on App Store Connect; not uploading it again") if already_uploaded
+
+    deliver_options = {
+      app_identifier: APP_BUNDLE_ID,
+      ipa: ipa,
+      app_version: version,
+      skip_binary_upload: already_uploaded,
+      metadata_path: Dir.mktmpdir("asc-metadata"),
+      skip_metadata: false,
+      skip_screenshots: true,
+      release_notes: release_notes,
+      submit_for_review: submit,
+      automatic_release: true,
+      force: true,
+      run_precheck_before_submit: false,
+      precheck_include_in_app_purchases: false
+    }
+    begin
+      upload_to_app_store(deliver_options)
+    rescue FastlaneCore::Interface::FastlaneError => e
+      # A build uploaded in the last minutes is not listed by the API yet, so
+      # the check above can miss it; Apple then refuses the duplicate, in one
+      # of two wordings (90189, -19232). Both name the build number: only our
+      # own counts, a higher build on the store must still fail.
+      duplicate = e.message.match?(/Redundant Binary Upload|\(90189\)|\(-19232\)|bundle version must be higher/) &&
+                  e.message.match?(/['‘]#{Regexp.escape(build_number.to_s)}['’]/)
+      raise if already_uploaded || !duplicate
+      UI.important("Apple already has build #{build_number}; continuing without uploading it again")
+      upload_to_app_store(deliver_options.merge(skip_binary_upload: true))
+    end
+  end
+end

@@ -1,0 +1,94 @@
+name: Publish to the stores (project)
+
+# TemperAare's own publish jobs, called from release-publish.yml after the
+# release pull request merged and ri-publish-tag created the draft release.
+# They hand the files release-build-local.yml built before the merge to the
+# stores: the .aab to Google Play production, the .ipa to App Store review
+# with automatic release. ri-publish-finalize makes the GitHub release
+# public only after both succeeded. A re-run after a partial failure skips
+# what a store already has (fastlane/Fastfile).
+on:
+  workflow_call:
+    inputs:
+      release_id:
+        description: The draft release holding the store files, from ri-publish-tag.
+        type: string
+        required: true
+      tag:
+        description: The release tag (vX.Y.Z), from ri-publish-tag.
+        type: string
+        required: true
+      head:
+        description: The commit the release was built from, from ri-publish-tag.
+        type: string
+        required: true
+
+# Assets of a draft release are only visible to a token that can write the
+# repository; nothing here writes it.
+permissions:
+  contents: write
+
+jobs:
+  play:
+    name: Google Play
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Fetch the bundle and the notes from the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: tool/release/fetch-release-assets.sh "$RELEASE_ID" assets 'temperaare-*.aab' 'whatsnew-*.txt'
+
+      - name: Release on Google Play
+        env:
+          TAG: ${{ inputs.tag }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          . tool/release/lib.sh
+          version=${TAG#v}
+          AAB="$PWD/assets/temperaare-$version.aab" \
+          VERSION_CODE=$(build_number "$version") \
+          NOTES_DIR="$PWD/assets" \
+            bundle exec fastlane android publish
+
+  appstore:
+    name: App Store
+    runs-on: macos-latest
+    # Uploading and waiting for Apple to process the build takes long.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Fetch the package and the notes from the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: tool/release/fetch-release-assets.sh "$RELEASE_ID" assets 'temperaare-*.ipa' 'whatsnew-*.txt'
+
+      - name: Submit to App Store review
+        env:
+          TAG: ${{ inputs.tag }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.ASC_ISSUER }}
+        run: |
+          version=${TAG#v}
+          IPA="$PWD/assets/temperaare-$version.ipa" \
+          VERSION="$version" \
+          NOTES_DIR="$PWD/assets" \
+            bundle exec fastlane ios publish

@@ -124,3 +124,12 @@ android.offline
 key.properties
 upload_certificate.pem
 fulldump
+
+# Bundler (fastlane)
+/.bundle/
+/vendor/bundle/
+# fastlane run output
+/fastlane/report.xml
+/fastlane/README.md
+/fastlane/metadata/
+!/Gemfile.lock
