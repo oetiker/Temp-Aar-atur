@@ -83,7 +83,8 @@ flutter build web            # Build web version
 
 ### Testing
 ```bash
-flutter test                 # Run all tests (43 total)
+flutter test                 # Run all tests
+flutter test --exclude-tags network  # What CI runs: skips tests that call the live API
 flutter test test/services/  # Run service layer tests
 flutter test test/repositories/  # Run repository tests 
 flutter test test/widget_test.dart  # Run widget integration tests
@@ -101,6 +102,9 @@ flutter pub get              # Install dependencies
 flutter pub upgrade          # Upgrade dependencies
 flutter clean                # Clean build artifacts
 ```
+
+## Releases
+Releases follow the repo-infra v2 standard (oposs/repo-infra) with changelog fragments: every pull request adds a file under `CHANGES.d/{new,changed,fixed}/`, each English entry carrying exactly one `- de:` and one `- fr:` sub-bullet (see `CHANGES.d/README.md`); never edit `CHANGES.md` directly. *Create release PR* (`release-pr.yml`) builds the signed `.aab`, `.ipa` and the per-language store notes through `release-build-local.yml`; merging the release pull request runs `release-publish.yml`, whose `publish-stores-local.yml` hands them to Google Play production and App Store review via `fastlane/Fastfile`. Build scripts, the notes tool (`whatsnew.dart`) and helpers live in `tool/release/`. The version is `version: X.Y.Z` in `pubspec.yaml` (no `+N`); the build number is `major*10000 + minor*100 + patch`. repo-infra pieces are called at `@v2` and never copied or edited.
 
 ## Key Dependencies
 - `material_ui: ^1.13.0` - Material widgets (replaces the deprecated `package:flutter/material.dart` since Flutter 3.47)
@@ -134,7 +138,7 @@ flutter clean                # Clean build artifacts
 - Date/time data stored as DateTime objects, numeric values as doubles
 
 ### Testing Infrastructure
-- Comprehensive test suite with 43 passing tests
+- Tests tagged `network` call the live temperaare.ch API; CI excludes them
 - Mock repository for reliable unit testing
 - Service locator testing with dependency injection
 - Widget tests covering UI flows and accessibility
