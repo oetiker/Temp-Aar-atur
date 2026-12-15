@@ -16,6 +16,23 @@ the entries into this file. Each entry carries a German and a French
 translation; the release turns them into the "What's new" text of Google Play
 and the App Store.
 
+## 1.10.0 - 2026-12-15
+
+### Changed
+
+- Pinch zoom keeps the chart under your fingers in place.
+  - de: Beim Zoomen mit zwei Fingern bleibt das Diagramm unter den Fingern stehen.
+  - fr: Le zoom à deux doigts garde le graphique en place sous vos doigts.
+- Charts show at least 3 °C vertically, curve centred.
+  - de: Diagramme zeigen vertikal mindestens 3 °C, die Kurve mittig.
+  - fr: Les graphiques montrent au moins 3 °C en hauteur, courbe centrée.
+- Chart titles sit on the dark panel, in the curve's colour.
+  - de: Diagrammtitel stehen auf dem dunklen Hintergrund, in der Farbe ihrer Kurve.
+  - fr: Les titres des graphiques sont sur le fond sombre, dans la couleur de leur courbe.
+- Larger "Air" label on the start screen.
+  - de: Grössere Beschriftung «Luft» auf dem Startbildschirm.
+  - fr: Étiquette « Air » plus grande sur l'écran d'accueil.
+
 ## 1.9.0 - 2026-12-14
 
 ### New
