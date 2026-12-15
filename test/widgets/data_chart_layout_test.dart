@@ -54,12 +54,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('portrait shows one chart per series with white titles', (tester) async {
+  testWidgets('portrait shows one chart per series with coloured titles', (tester) async {
     await pumpDataChart(tester, const Size(600, 1200));
 
     expect(find.byType(TemperatureChart), findsNWidgets(2));
-    expect(titleColor(tester, 'Luft'), Colors.white);
-    expect(titleColor(tester, 'Aare'), Colors.white);
+    expect(titleColor(tester, 'Luft'), ChartConstants.airColor);
+    expect(titleColor(tester, 'Aare'), ChartConstants.waterColor);
     expect(tester.takeException(), isNull);
   });
 }

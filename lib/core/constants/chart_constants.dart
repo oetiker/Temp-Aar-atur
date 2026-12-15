@@ -7,7 +7,7 @@ class ChartConstants {
   static const Color waterColor = Colors.greenAccent;
 
   // Spacing values - optimized for tighter layout
-  static const double titleTopSpacing = 5.0;        // Reduced from 20px - space above title
+  static const double titleTopSpacing = 12.0;       // Space above the title, inside the chart panel
   static const double titleBottomSpacing = 3.0;     // Reduced from 15px - title to chart gap
   static const double chartTopMargin = 5.0;         // Reduced from 10px - chart container top
   static const double chartBottomMargin = 10.0;     // Chart container bottom
@@ -26,8 +26,9 @@ class ChartConstants {
   static const double labelSize = 12.0;
   
   // Chart header padding
-  static const double headerLeftPadding = 70.0;     // Align with chart content
-  static const double headerRightPadding = 20.0;    // Right side padding
+  // Measured inside the chart panel, which starts at chartLeftMargin.
+  static const double headerLeftPadding = 60.0;     // Align with chart content
+  static const double headerRightPadding = 10.0;    // Right side padding
   
   // Grid styling constants
   static const double majorGridAlpha = 0.5;         // Major grid line opacity
@@ -35,6 +36,9 @@ class ChartConstants {
   static const double majorGridWidth = 0.8;         // Major grid line thickness
   static const double minorGridWidth = 0.5;         // Minor grid line thickness
   
+  /// The value axis always shows at least this many degrees.
+  static const double minValueSpan = 3.0;
+
   // Background panel styling
   static const double backgroundAlpha = 0.5;        // Chart background opacity
   static const double borderRadius = 2.0;           // Background corner radius

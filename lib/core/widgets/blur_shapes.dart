@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// Utility class for creating blurred shape widgets
 class BlurShapes {
-  /// Creates a circular blurred container with text
+  /// Creates a circular blurred container with text; the subtitle's font
+  /// size is [subtitleScale] times the circle's width.
   static Widget circle({
     required String text,
     required String subtitle,
     Color? backgroundColor,
     required double width,
+    double subtitleScale = 0.08,
   }) {
     return SizedBox(
       width: width,
@@ -44,7 +46,7 @@ class BlurShapes {
                   subtitle,
                   style: TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: width * 0.08,
+                    fontSize: width * subtitleScale,
                     color: Colors.white,
                   ),
                 ),

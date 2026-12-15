@@ -30,6 +30,14 @@ class ChartSeries {
 /// where a column aggregates several readings, a translucent band from their
 /// minimum to their maximum.
 class TemperatureChart extends StatefulWidget {
+  /// Distance from the widget's left edge to the plot area.
+  static final double plotInsetLeft =
+      ChartConstants.chartLeftMargin + ChartConstants.chartInsetLeft + TemperatureChartPainter.plotPadding.left;
+
+  /// Distance from the plot area to the widget's right edge.
+  static final double plotInsetRight =
+      ChartConstants.chartRightMargin + ChartConstants.chartInsetRight + TemperatureChartPainter.plotPadding.right;
+
   final List<ChartSeries> series;
   final String unit;
   final TemperatureService temperatureService;
@@ -174,7 +182,8 @@ class _TemperatureChartState extends State<TemperatureChart> {
     return _formats!;
   }
 
-  /// Value range of [rows] inside the visible window, with some headroom.
+  /// Value range of [rows] inside the visible window, with some headroom
+  /// and at least [ChartConstants.minValueSpan] high.
   ({double min, double max}) _valueRange(List<Map<String, dynamic>> rows) {
     var minVal = double.infinity;
     var maxVal = double.negativeInfinity;
@@ -189,7 +198,13 @@ class _TemperatureChartState extends State<TemperatureChart> {
     }
     if (minVal == double.infinity) return (min: 0.0, max: 30.0);
     final padding = (maxVal - minVal) * 0.15;
-    return (min: minVal - padding, max: maxVal + padding);
+    final paddedMin = minVal - padding;
+    final paddedMax = maxVal + padding;
+    if (paddedMax - paddedMin >= ChartConstants.minValueSpan) return (min: paddedMin, max: paddedMax);
+    // A flat stretch would blow small wiggles up to full height: show at
+    // least the minimum span, with the data centred in it.
+    final centre = (minVal + maxVal) / 2;
+    return (min: centre - ChartConstants.minValueSpan / 2, max: centre + ChartConstants.minValueSpan / 2);
   }
 
   @override
@@ -231,44 +246,39 @@ class _TemperatureChartState extends State<TemperatureChart> {
     final majorTemperatureTicks = temperatureTicks['major']!;
     final minorTemperatureTicks = temperatureTicks['minor']!;
 
-    // A lone series keeps the plain white title; several are told apart by colour.
-    final multi = widget.series.length > 1;
-    final titles = [
-      for (final s in widget.series) (text: s.label, color: multi ? s.color : Colors.white),
-    ];
+    // Titles in the series colour double as the legend.
+    final titles = [for (final s in widget.series) (text: s.label, color: s.color)];
     final painted = [
       for (var i = 0; i < widget.series.length; i++) PaintedSeries(rowsPerSeries[i], widget.series[i].color),
     ];
 
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(0, ChartConstants.titleTopSpacing, 0, 0),
-          child: ChartHeader(
-            titles: titles,
-            maxTime: _maxTime,
-            showTimestamp: widget.showTimestamp,
-            onToday: widget.onToday,
-          ),
-        ),
-        Flexible(
-          flex: 1,
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(
-              ChartConstants.chartLeftMargin,
-              ChartConstants.chartTopMargin,
-              ChartConstants.chartRightMargin,
-              ChartConstants.chartBottomMargin,
+    // One dark panel behind the title and the plot, for readability.
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        ChartConstants.chartLeftMargin,
+        ChartConstants.chartTopMargin,
+        ChartConstants.chartRightMargin,
+        ChartConstants.chartBottomMargin,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: ChartConstants.backgroundAlpha),
+        borderRadius: BorderRadius.circular(ChartConstants.borderRadius),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: ChartConstants.titleTopSpacing),
+            child: ChartHeader(
+              titles: titles,
+              maxTime: _maxTime,
+              showTimestamp: widget.showTimestamp,
+              onToday: widget.onToday,
             ),
+          ),
+          Flexible(
+            flex: 1,
             child: Stack(
               children: [
-                // Background panel for better grid visibility
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: ChartConstants.backgroundAlpha),
-                    borderRadius: BorderRadius.circular(ChartConstants.borderRadius),
-                  ),
-                ),
                 Semantics(
                   label: AppLocalizations.of(context)!.temperatureChart(titles.map((t) => t.text).join(', ')),
                   child: Padding(
@@ -329,8 +339,8 @@ class _TemperatureChartState extends State<TemperatureChart> {
               ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
