@@ -139,28 +139,40 @@ class _DataChartState extends State<DataChart> {
         );
 
     // One gesture surface for the whole area: both charts always show the same window.
-    return Listener(
-      onPointerSignal: (event) => _gestureHandler.handlePointerSignal(event, _minTime, _maxTime),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onScaleStart: _gestureHandler.handleScaleStart,
-        onScaleUpdate: (details) =>
-            _gestureHandler.handleScaleUpdate(details, _minTime, _maxTime, MediaQuery.sizeOf(context)),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Wider than high: one chart with both series is easier to compare.
-            if (constraints.maxWidth > constraints.maxHeight) {
-              return chart([air, water], withHeaderControls: true);
-            }
-            return Column(
-              children: [
-                Flexible(flex: 1, child: chart([air], withHeaderControls: true)),
-                Flexible(flex: 1, child: chart([water])),
-              ],
-            );
-          },
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final plotLeft = TemperatureChart.plotInsetLeft;
+        final plotWidth = constraints.maxWidth - plotLeft - TemperatureChart.plotInsetRight;
+        // Wider than high: one chart with both series is easier to compare.
+        final charts = constraints.maxWidth > constraints.maxHeight
+            ? chart([air, water], withHeaderControls: true)
+            : Column(
+                children: [
+                  Flexible(flex: 1, child: chart([air], withHeaderControls: true)),
+                  Flexible(flex: 1, child: chart([water])),
+                ],
+              );
+        return Listener(
+          onPointerDown: _gestureHandler.handlePointerEvent,
+          onPointerMove: _gestureHandler.handlePointerEvent,
+          onPointerUp: _gestureHandler.handlePointerEvent,
+          onPointerCancel: _gestureHandler.handlePointerEvent,
+          onPointerSignal: (event) => _gestureHandler.handlePointerSignal(event, _minTime, _maxTime),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onScaleStart: _gestureHandler.handleScaleStart,
+            onScaleUpdate: (details) => _gestureHandler.handleScaleUpdate(
+              details,
+              _minTime,
+              _maxTime,
+              MediaQuery.sizeOf(context),
+              plotLeft: plotLeft,
+              plotWidth: plotWidth,
+            ),
+            child: charts,
+          ),
+        );
+      },
     );
   }
 }

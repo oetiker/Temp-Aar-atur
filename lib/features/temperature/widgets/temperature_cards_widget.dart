@@ -72,7 +72,20 @@ class TemperatureCardsWidget extends StatelessWidget {
 
     return Stack(
       children: [
-        // Air temperature circle (top right)
+        // Water temperature circle (bottom left)
+        Positioned(
+          bottom: 30,
+          left: 30,
+          child: BlurShapes.circle(
+            width: baseSize * (isHorizontal ? 0.6 : 0.8),
+            text: "${data['waterTempFaehrweg']?.last['v']?.toStringAsFixed(1) ?? '?'} °C",
+            subtitle: AppLocalizations.of(context)!.waterTemperature,
+            backgroundColor: const Color.fromRGBO(31, 123, 129, 0.502),
+          ),
+        ),
+        
+        // Air temperature circle (top right), after the water circle so it
+        // is drawn on top where they overlap
         Positioned(
           top: 30,
           right: 30,
@@ -85,20 +98,10 @@ class TemperatureCardsWidget extends StatelessWidget {
               width: baseSize / 2.3,
               text: "${data['airTempFaehrweg']?.last['v']?.toStringAsFixed(1) ?? '?'} °C",
               subtitle: AppLocalizations.of(context)!.airTemperature,
+              // The air circle is the smaller one: its label needs a larger share.
+              subtitleScale: 0.11,
               backgroundColor: const Color.fromRGBO(119, 170, 252, 0.5),
             ),
-          ),
-        ),
-        
-        // Water temperature circle (bottom left)
-        Positioned(
-          bottom: 30,
-          left: 30,
-          child: BlurShapes.circle(
-            width: baseSize * (isHorizontal ? 0.6 : 0.8),
-            text: "${data['waterTempFaehrweg']?.last['v']?.toStringAsFixed(1) ?? '?'} °C",
-            subtitle: AppLocalizations.of(context)!.waterTemperature,
-            backgroundColor: const Color.fromRGBO(31, 123, 129, 0.502),
           ),
         ),
         

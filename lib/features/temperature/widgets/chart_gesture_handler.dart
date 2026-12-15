@@ -5,32 +5,64 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// * a horizontal drag pans (dragging right shows earlier data),
 /// * a vertical drag zooms (up zooms out, down zooms in),
-/// * a pinch zooms by its horizontal scale,
+/// * a pinch zooms by its horizontal scale, keeping the data under each
+///   finger in place (a finger that stays still holds its point in time),
 /// * the mouse wheel zooms.
 class ChartGestureHandler {
   static const Duration minSpan = Duration(hours: 4);
   static const Duration maxSpan = Duration(days: 30 * 14);
+
+  /// No data before this.
+  static final DateTime _earliest = DateTime(2020);
 
   /// Receives every new time window; loading data for it is the caller's job.
   final void Function(DateTime, DateTime) onTimeRangeChanged;
 
   ChartGestureHandler({required this.onTimeRangeChanged});
 
-  double _lastScale = 1;
+  /// Where each pointer on the chart is, in local coordinates.
+  final Map<int, double> _pointerX = {};
 
-  void handleScaleStart(ScaleStartDetails details) {
-    _lastScale = 1;
+  /// A two-finger pinch from its first update: per finger, where it was
+  /// then and the time under it.
+  List<({int id, double startX, int timeUs})>? _fingers;
+
+  /// Any other pinch from its first update: the time under the focal point,
+  /// the window span and the scale reported then.
+  ({int timeUs, int spanUs, double scale})? _focalAnchor;
+
+  /// Feed every pointer event on the chart here, before the gesture
+  /// recognizers see it: the scale details only carry the fingers' midpoint.
+  void handlePointerEvent(PointerEvent event) {
+    if (event is PointerDownEvent || event is PointerMoveEvent) {
+      _pointerX[event.pointer] = event.localPosition.dx;
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointerX.remove(event.pointer);
+    }
   }
 
-  void handleScaleUpdate(ScaleUpdateDetails details, DateTime minTime, DateTime maxTime, Size size) {
+  void handleScaleStart(ScaleStartDetails details) {
+    // The recognizer restarts the gesture whenever a finger is added or lifted.
+    _fingers = null;
+    _focalAnchor = null;
+  }
+
+  /// [plotLeft] and [plotWidth] give the horizontal extent of the plot area
+  /// in the gesture's local coordinates, where [minTime] and [maxTime] lie.
+  void handleScaleUpdate(
+    ScaleUpdateDetails details,
+    DateTime minTime,
+    DateTime maxTime,
+    Size size, {
+    required double plotLeft,
+    required double plotWidth,
+  }) {
     if (details.pointerCount >= 2) {
-      final scale = details.horizontalScale;
-      if (scale <= 0) return;
-      final factor = _lastScale / scale;
-      _lastScale = scale;
-      _emit(_zoom(factor, minTime, maxTime));
+      _emit(_pinch(details, minTime, maxTime, plotLeft, plotWidth));
       return;
     }
+    _fingers = null;
+    _focalAnchor = null;
 
     final delta = details.focalPointDelta;
     if (delta.dx.abs() <= 0.5 && delta.dy.abs() <= 0.5) return;
@@ -50,6 +82,73 @@ class ChartGestureHandler {
 
   void _emit((DateTime, DateTime) range) => onTimeRangeChanged(range.$1, range.$2);
 
+  /// The window maps time linearly onto the plot. Two fingers fix that
+  /// mapping: each keeps the time it touched. Where the result would pass
+  /// the present or the first data, the finger that moved least keeps its
+  /// time and the zoom stops at that edge.
+  (DateTime, DateTime) _pinch(
+    ScaleUpdateDetails details,
+    DateTime minTime,
+    DateTime maxTime,
+    double plotLeft,
+    double plotWidth,
+  ) {
+    if (plotWidth <= 0) return (minTime, maxTime);
+    final minUs = minTime.microsecondsSinceEpoch;
+    final spanUs = maxTime.difference(minTime).inMicroseconds;
+    double fractionAt(double x) => (x - plotLeft) / plotWidth;
+    int timeAt(double x) => minUs + (fractionAt(x) * spanUs).round();
+
+    if (_pointerX.length == 2) {
+      final fingers = _fingers ??= [
+        for (final MapEntry(key: id, value: x) in _pointerX.entries) (id: id, startX: x, timeUs: timeAt(x)),
+      ];
+      final xa = _pointerX[fingers[0].id];
+      final xb = _pointerX[fingers[1].id];
+      if (xa == null || xb == null) return (minTime, maxTime);
+      // Fingers on top of each other, or crossed over: nothing sensible to show.
+      if ((xb - xa).abs() < 1) return (minTime, maxTime);
+      final span = (fingers[1].timeUs - fingers[0].timeUs) / (xb - xa) * plotWidth;
+      if (span <= 0) return (minTime, maxTime);
+      final aHeld = (xa - fingers[0].startX).abs() <= (xb - fingers[1].startX).abs();
+      return aHeld
+          ? _anchored(fingers[0].timeUs, fractionAt(xa), span)
+          : _anchored(fingers[1].timeUs, fractionAt(xb), span);
+    }
+
+    // More fingers: keep the time under their midpoint and follow the scale.
+    final scale = details.horizontalScale;
+    if (scale <= 0) return (minTime, maxTime);
+    final fraction = fractionAt(details.localFocalPoint.dx);
+    final anchor = _focalAnchor ??= (
+      timeUs: minUs + (fraction * spanUs).round(),
+      spanUs: spanUs,
+      // The first update may already carry some scale (from the slop).
+      scale: scale,
+    );
+    return _anchored(anchor.timeUs, fraction, anchor.spanUs * anchor.scale / scale);
+  }
+
+  /// The window of about [spanUs] that puts [timeUs] at [fraction] of the
+  /// plot width; the span shrinks where it would pass an edge.
+  (DateTime, DateTime) _anchored(int timeUs, double fraction, double spanUs) {
+    final earliestUs = _earliest.microsecondsSinceEpoch;
+    final latestUs = DateTime.now().microsecondsSinceEpoch;
+    var span = spanUs;
+    if (fraction < 1 && timeUs + (1 - fraction) * span > latestUs) {
+      span = (latestUs - timeUs) / (1 - fraction);
+    }
+    if (fraction > 0 && timeUs - fraction * span < earliestUs) {
+      span = (timeUs - earliestUs) / fraction;
+    }
+    span = span.clamp(minSpan.inMicroseconds.toDouble(), maxSpan.inMicroseconds.toDouble());
+    final minUs = timeUs - fraction * span;
+    return _clip(
+      DateTime.fromMicrosecondsSinceEpoch(minUs.round()),
+      DateTime.fromMicrosecondsSinceEpoch((minUs + span).round()),
+    );
+  }
+
   (DateTime, DateTime) _pan(double deltaX, DateTime minTime, DateTime maxTime, double width) {
     final span = maxTime.difference(minTime).inMicroseconds;
     // Dragging right (positive deltaX) moves back in time.
@@ -57,7 +156,7 @@ class ChartGestureHandler {
     var newMin = minTime.add(offset);
     var newMax = maxTime.add(offset);
 
-    final earliest = DateTime(2020);
+    final earliest = _earliest;
     final latest = DateTime.now();
     final spanDuration = Duration(microseconds: span);
     if (newMin.isBefore(earliest)) {
@@ -75,10 +174,14 @@ class ChartGestureHandler {
     final span = maxTime.difference(minTime).inMicroseconds;
     final newSpan = (span * factor).clamp(minSpan.inMicroseconds.toDouble(), maxSpan.inMicroseconds.toDouble());
     final center = (minTime.microsecondsSinceEpoch + maxTime.microsecondsSinceEpoch) / 2;
-    var newMin = DateTime.fromMicrosecondsSinceEpoch((center - newSpan / 2).round());
-    var newMax = DateTime.fromMicrosecondsSinceEpoch((center + newSpan / 2).round());
+    return _clip(
+      DateTime.fromMicrosecondsSinceEpoch((center - newSpan / 2).round()),
+      DateTime.fromMicrosecondsSinceEpoch((center + newSpan / 2).round()),
+    );
+  }
 
-    final earliest = DateTime(2020);
+  (DateTime, DateTime) _clip(DateTime newMin, DateTime newMax) {
+    final earliest = _earliest;
     final latest = DateTime.now();
     if (newMin.isBefore(earliest)) newMin = earliest;
     if (newMax.isAfter(latest)) newMax = latest;
