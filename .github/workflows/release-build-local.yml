@@ -60,12 +60,18 @@ jobs:
 
   ios:
     name: App Store package
-    runs-on: macos-latest
+    # Apple requires apps uploaded from April 2027 on to be built with the
+    # iOS 27 SDK; macos-latest still defaults to Xcode 26. The xcode-27 image
+    # ships only Xcode 27 releases, its default selected.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+
+      - name: Show the Xcode in use
+        run: xcodebuild -version
 
       - uses: subosito/flutter-action@v2
         with:
