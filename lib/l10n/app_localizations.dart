@@ -115,11 +115,17 @@ abstract class AppLocalizations {
   /// **'History'**
   String get historyTab;
 
-  /// Button in the history chart that jumps back to the current time, keeping the zoom level
+  /// Tooltip of the icon in the history chart header that jumps back to the current week
   ///
   /// In en, this message translates to:
-  /// **'Today'**
-  String get jumpToToday;
+  /// **'Show the current week'**
+  String get showCurrentWeek;
+
+  /// Screen-reader label of the dot in the history chart header shown while the chart reaches the present
+  ///
+  /// In en, this message translates to:
+  /// **'Chart shows the latest data'**
+  String get chartShowsNow;
 
   /// Label for information tab
   ///

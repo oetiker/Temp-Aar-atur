@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../services/temperature_service.dart';
 import '../services/temperature_repository_impl.dart';
@@ -79,20 +78,10 @@ class _DataChartState extends State<DataChart> {
            (newMax.difference(currentMax).abs() < tolerance);
   }
 
-  /// True when the visible window ends noticeably before the present.
-  bool get _isAwayFromNow {
-    final span = _maxTime.difference(_minTime);
-    final tolerance = Duration(
-      milliseconds: max(const Duration(minutes: 5).inMilliseconds, span.inMilliseconds ~/ 50),
-    );
-    return DateTime.now().difference(_maxTime) > tolerance;
-  }
-
-  /// Moves the window back to the present, keeping the current zoom level.
-  void _jumpToNow() {
-    final span = _maxTime.difference(_minTime);
+  /// Shows the week up to the present.
+  void _showCurrentWeek() {
     final now = DateTime.now();
-    _onTimeRangeChanged(now.subtract(span), now);
+    _onTimeRangeChanged(now.subtract(_window), now);
   }
 
   void _onDataChunkReceived() {
@@ -135,7 +124,7 @@ class _DataChartState extends State<DataChart> {
           minTime: _minTime,
           maxTime: _maxTime,
           showTimestamp: withHeaderControls,
-          onToday: withHeaderControls && _isAwayFromNow ? _jumpToNow : null,
+          onShowCurrentWeek: ChartGestureHandler.isAtNow(_minTime, _maxTime) ? null : _showCurrentWeek,
         );
 
     // One gesture surface for the whole area: both charts always show the same window.

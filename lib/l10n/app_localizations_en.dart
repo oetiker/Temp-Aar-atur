@@ -19,7 +19,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyTab => 'History';
 
   @override
-  String get jumpToToday => 'Today';
+  String get showCurrentWeek => 'Show the current week';
+
+  @override
+  String get chartShowsNow => 'Chart shows the latest data';
 
   @override
   String get infoTab => 'Info';

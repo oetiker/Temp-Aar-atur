@@ -9,15 +9,16 @@ class ChartHeader extends StatelessWidget {
   final DateTime maxTime;
   final bool showTimestamp;
 
-  /// When set, a "today" button is shown next to the timestamp.
-  final VoidCallback? onToday;
+  /// Called by the icon after the timestamp. While the window reaches the
+  /// present this is null and the icon is a dot instead.
+  final VoidCallback? onShowCurrentWeek;
 
   const ChartHeader({
     super.key,
     required this.titles,
     required this.maxTime,
     this.showTimestamp = false,
-    this.onToday,
+    this.onShowCurrentWeek,
   });
 
   Widget _titles() => Wrap(
@@ -35,53 +36,96 @@ class ChartHeader extends StatelessWidget {
         ],
       );
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
+  /// A fixed slot after the timestamp, so the header keeps its height:
+  /// a yellow dot while the window reaches the present, else an arrow.
+  Widget _nowIndicator(BuildContext context) => SizedBox.square(
+        dimension: ChartConstants.nowIndicatorSize,
+        child: onShowCurrentWeek == null
+            ? Semantics(
+                label: AppLocalizations.of(context)!.chartShowsNow,
+                child: Center(
+                  child: Container(
+                    width: ChartConstants.nowDotSize,
+                    height: ChartConstants.nowDotSize,
+                    decoration: const BoxDecoration(
+                      color: ChartConstants.nowDotColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              )
+            : const Icon(Icons.last_page, size: ChartConstants.nowIndicatorSize, color: Colors.white),
+      );
+
+  /// Timestamp and indicator. Away from the present the whole block, out to
+  /// the panel's top and right edges, jumps to the current week: the arrow
+  /// alone would be a small target.
+  Widget _timestampBlock(BuildContext context) {
+    final block = Padding(
       padding: const EdgeInsets.only(
-        left: ChartConstants.headerLeftPadding,
+        left: ChartConstants.nowTapExtraLeft,
+        top: ChartConstants.titleTopSpacing,
         right: ChartConstants.headerRightPadding,
         bottom: ChartConstants.titleBottomSpacing,
       ),
-      child: showTimestamp 
-        ? Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _titles(),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (onToday != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: OutlinedButton.icon(
-                        onPressed: onToday,
-                        icon: const Icon(Icons.today, size: 16),
-                        label: Text(AppLocalizations.of(context)!.jumpToToday),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white54),
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                      ),
-                    ),
-                  Text(
-                    intl.DateFormat('yyyy-MM-dd HH:mm').format(maxTime.toLocal()),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.normal,
-                      fontSize: ChartConstants.timestampSize,
-                      color: Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          )
-        : Align(
-            alignment: Alignment.centerLeft,
-            child: _titles(),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            intl.DateFormat('yyyy-MM-dd HH:mm').format(maxTime.toLocal()),
+            style: const TextStyle(
+              fontWeight: FontWeight.normal,
+              fontSize: ChartConstants.timestampSize,
+              color: Colors.white70,
+            ),
           ),
+          const SizedBox(width: ChartConstants.nowIndicatorGap),
+          _nowIndicator(context),
+        ],
+      ),
+    );
+    final onTap = onShowCurrentWeek;
+    if (onTap == null) return block;
+    return Tooltip(
+      message: AppLocalizations.of(context)!.showCurrentWeek,
+      child: Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: block,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const titlePadding = EdgeInsets.only(
+      left: ChartConstants.headerLeftPadding,
+      top: ChartConstants.titleTopSpacing,
+      bottom: ChartConstants.titleBottomSpacing,
+    );
+    if (!showTimestamp) {
+      return Padding(
+        padding: titlePadding.copyWith(right: ChartConstants.headerRightPadding),
+        child: Align(alignment: Alignment.centerLeft, child: _titles()),
+      );
+    }
+    // Stretched to the taller of titles and timestamp block, so the tap
+    // area spans the full header height.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Padding(
+            padding: titlePadding,
+            child: Align(alignment: Alignment.centerLeft, child: _titles()),
+          ),
+          _timestampBlock(context),
+        ],
+      ),
     );
   }
 }

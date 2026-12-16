@@ -7,7 +7,7 @@ class ChartConstants {
   static const Color waterColor = Colors.greenAccent;
 
   // Spacing values - optimized for tighter layout
-  static const double titleTopSpacing = 12.0;       // Space above the title, inside the chart panel
+  static const double titleTopSpacing = 12.0;       // Space above the header, inside the chart panel
   static const double titleBottomSpacing = 3.0;     // Reduced from 15px - title to chart gap
   static const double chartTopMargin = 5.0;         // Reduced from 10px - chart container top
   static const double chartBottomMargin = 10.0;     // Chart container bottom
@@ -29,6 +29,13 @@ class ChartConstants {
   // Measured inside the chart panel, which starts at chartLeftMargin.
   static const double headerLeftPadding = 60.0;     // Align with chart content
   static const double headerRightPadding = 10.0;    // Right side padding
+
+  // "Now" indicator after the header timestamp
+  static const double nowIndicatorSize = 18.0;      // Slot and arrow size; must not grow the header
+  static const double nowIndicatorGap = 4.0;        // Space between timestamp and indicator
+  static const double nowDotSize = 8.0;
+  static const Color nowDotColor = Colors.yellowAccent; // "Live" dot
+  static const double nowTapExtraLeft = 16.0;       // Tap area reaching left of the timestamp
   
   // Grid styling constants
   static const double majorGridAlpha = 0.5;         // Major grid line opacity
