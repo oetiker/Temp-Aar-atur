@@ -28,7 +28,7 @@ dependencies:
   intl: ^0.20.3
   url_launcher: ^6.3.3
   flutter_markdown_plus: ^1.1.0
-  material_ui: ^1.13.0
+  material_ui: ^1.14.0
   time_axis_ticks:
     path: packages/time_axis_ticks
 
