@@ -16,6 +16,14 @@ the entries into this file. Each entry carries a German and a French
 translation; the release turns them into the "What's new" text of Google Play
 and the App Store.
 
+## 1.11.0 - 2026-12-16
+
+### Changed
+
+- Chart: a small arrow after the date jumps back to the current week; a yellow dot shows the chart is up to date. Pinching at the present keeps it in view.
+  - de: Diagramm: Ein kleiner Pfeil nach dem Datum springt zur aktuellen Woche, ein gelber Punkt zeigt den neusten Stand. Zoomen mit zwei Fingern bleibt beim aktuellen Zeitpunkt.
+  - fr: Graphique : une petite flèche après la date ramène à la semaine en cours, un point jaune indique les dernières données. Le zoom à deux doigts reste sur le présent.
+
 ## 1.10.0 - 2026-12-15
 
 ### Changed
