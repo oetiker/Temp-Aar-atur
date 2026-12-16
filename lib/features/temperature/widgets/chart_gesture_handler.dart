@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 /// * a horizontal drag pans (dragging right shows earlier data),
 /// * a vertical drag zooms (up zooms out, down zooms in),
 /// * a pinch zooms by its horizontal scale, keeping the data under each
-///   finger in place (a finger that stays still holds its point in time),
+///   finger in place (a finger that stays still holds its point in time);
+///   a pinch on a window that ends at the present keeps it there and zooms
+///   by the change in finger distance alone,
 /// * the mouse wheel zooms.
 class ChartGestureHandler {
   static const Duration minSpan = Duration(hours: 4);
@@ -20,6 +24,16 @@ class ChartGestureHandler {
 
   ChartGestureHandler({required this.onTimeRangeChanged});
 
+  /// True when the window ends at the present, give or take a fiftieth of
+  /// its span (at least five minutes).
+  static bool isAtNow(DateTime minTime, DateTime maxTime) {
+    final span = maxTime.difference(minTime);
+    final tolerance = Duration(
+      microseconds: max(const Duration(minutes: 5).inMicroseconds, span.inMicroseconds ~/ 50),
+    );
+    return DateTime.now().difference(maxTime) <= tolerance;
+  }
+
   /// Where each pointer on the chart is, in local coordinates.
   final Map<int, double> _pointerX = {};
 
@@ -30,6 +44,13 @@ class ChartGestureHandler {
   /// Any other pinch from its first update: the time under the focal point,
   /// the window span and the scale reported then.
   ({int timeUs, int spanUs, double scale})? _focalAnchor;
+
+  /// Whether the current pinch has had its first update.
+  bool _pinchBegun = false;
+
+  /// A pinch that began with the window at the present: the span and the
+  /// spread (finger distance, or scale with more fingers) at its first update.
+  ({int spanUs, double spread})? _nowPin;
 
   /// Feed every pointer event on the chart here, before the gesture
   /// recognizers see it: the scale details only carry the fingers' midpoint.
@@ -43,8 +64,14 @@ class ChartGestureHandler {
 
   void handleScaleStart(ScaleStartDetails details) {
     // The recognizer restarts the gesture whenever a finger is added or lifted.
+    _resetPinch();
+  }
+
+  void _resetPinch() {
     _fingers = null;
     _focalAnchor = null;
+    _pinchBegun = false;
+    _nowPin = null;
   }
 
   /// [plotLeft] and [plotWidth] give the horizontal extent of the plot area
@@ -61,8 +88,7 @@ class ChartGestureHandler {
       _emit(_pinch(details, minTime, maxTime, plotLeft, plotWidth));
       return;
     }
-    _fingers = null;
-    _focalAnchor = null;
+    _resetPinch();
 
     final delta = details.focalPointDelta;
     if (delta.dx.abs() <= 0.5 && delta.dy.abs() <= 0.5) return;
@@ -98,6 +124,21 @@ class ChartGestureHandler {
     final spanUs = maxTime.difference(minTime).inMicroseconds;
     double fractionAt(double x) => (x - plotLeft) / plotWidth;
     int timeAt(double x) => minUs + (fractionAt(x) * spanUs).round();
+
+    double spread() => _pointerX.length == 2
+        ? (_pointerX.values.first - _pointerX.values.last).abs()
+        : details.horizontalScale;
+    if (!_pinchBegun) {
+      _pinchBegun = true;
+      if (isAtNow(minTime, maxTime)) _nowPin = (spanUs: spanUs, spread: spread());
+    }
+    final pin = _nowPin;
+    if (pin != null) {
+      // Treat the right finger as resting on the present.
+      final current = spread();
+      if (current <= 0) return (minTime, maxTime);
+      return _anchored(DateTime.now().microsecondsSinceEpoch, 1, pin.spanUs * pin.spread / current);
+    }
 
     if (_pointerX.length == 2) {
       final fingers = _fingers ??= [

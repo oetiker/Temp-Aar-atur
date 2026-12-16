@@ -48,8 +48,8 @@ class TemperatureChart extends StatefulWidget {
   /// Shows the time of the latest reading in the header.
   final bool showTimestamp;
 
-  /// Shown as a "today" button in the header when set.
-  final VoidCallback? onToday;
+  /// Passed on to [ChartHeader.onShowCurrentWeek].
+  final VoidCallback? onShowCurrentWeek;
 
   const TemperatureChart({
     super.key,
@@ -60,7 +60,7 @@ class TemperatureChart extends StatefulWidget {
     this.minTime,
     this.maxTime,
     this.showTimestamp = false,
-    this.onToday,
+    this.onShowCurrentWeek,
   }) : assert(series.length > 0);
 
   @override
@@ -266,14 +266,11 @@ class _TemperatureChartState extends State<TemperatureChart> {
       ),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: ChartConstants.titleTopSpacing),
-            child: ChartHeader(
-              titles: titles,
-              maxTime: _maxTime,
-              showTimestamp: widget.showTimestamp,
-              onToday: widget.onToday,
-            ),
+          ChartHeader(
+            titles: titles,
+            maxTime: _maxTime,
+            showTimestamp: widget.showTimestamp,
+            onShowCurrentWeek: widget.onShowCurrentWeek,
           ),
           Flexible(
             flex: 1,

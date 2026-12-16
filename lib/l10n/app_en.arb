@@ -12,9 +12,13 @@
   "@historyTab": {
     "description": "Label for historical chart tab"
   },
-  "jumpToToday": "Today",
-  "@jumpToToday": {
-    "description": "Button in the history chart that jumps back to the current time, keeping the zoom level"
+  "showCurrentWeek": "Show the current week",
+  "@showCurrentWeek": {
+    "description": "Tooltip of the icon in the history chart header that jumps back to the current week"
+  },
+  "chartShowsNow": "Chart shows the latest data",
+  "@chartShowsNow": {
+    "description": "Screen-reader label of the dot in the history chart header shown while the chart reaches the present"
   },
   "infoTab": "Info",
   "@infoTab": {

@@ -36,12 +36,12 @@ void main() {
     // The hint is shown, but the charts are still there.
     expect(find.text('Keine Daten für den gewählten Zeitraum'), findsWidgets);
     expect(find.byType(TemperatureChart), findsWidgets);
-    expect(find.text('Heute'), findsNothing);
+    expect(find.byTooltip('Aktuelle Woche zeigen'), findsNothing);
 
     // Dragging across the hint pans back in time.
     await tester.drag(find.text('Keine Daten für den gewählten Zeitraum').first, const Offset(200, 0));
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Heute'), findsOneWidget);
+    expect(find.byTooltip('Aktuelle Woche zeigen'), findsOneWidget);
   });
 }

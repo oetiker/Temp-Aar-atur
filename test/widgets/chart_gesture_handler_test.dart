@@ -111,6 +111,33 @@ void main() {
     expect(maxTime.isAfter(DateTime.now()), isFalse);
     expect(DateTime.now().difference(maxTime), lessThan(const Duration(seconds: 1)));
   });
+
+  group('when the window ends at the present', () {
+    setUp(() {
+      maxTime = DateTime.now();
+      minTime = maxTime.subtract(const Duration(days: 7));
+    });
+
+    void expectAtNow() =>
+        expect(DateTime.now().difference(maxTime).abs(), lessThan(const Duration(seconds: 1)));
+
+    test('spreading zooms in by the finger distance and stays at now', () {
+      // Neither finger is near the right edge of the plot (x = 450).
+      pinch(150, 250);
+      pinch(100, 300);
+      expectAtNow();
+      expect(maxTime.difference(minTime),
+          durationCloseTo(const Duration(days: 7) * (100 / 200), const Duration(seconds: 1)));
+    });
+
+    test('pinching in zooms out and stays at now', () {
+      pinch(200, 400);
+      pinch(200, 300);
+      expectAtNow();
+      expect(maxTime.difference(minTime),
+          durationCloseTo(const Duration(days: 14), const Duration(seconds: 1)));
+    });
+  });
 }
 
 Matcher durationCloseTo(Duration expected, Duration delta) => predicate<Duration>(

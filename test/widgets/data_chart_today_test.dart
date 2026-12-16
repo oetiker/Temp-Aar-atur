@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_service.dart';
+import 'package:temp_aar_ature/features/temperature/widgets/chart_header.dart';
 import 'package:temp_aar_ature/features/temperature/widgets/data_chart.dart';
 import 'package:temp_aar_ature/features/temperature/widgets/temperature_chart.dart';
 import 'package:temp_aar_ature/l10n/app_localizations.dart';
@@ -8,7 +9,7 @@ import 'package:temp_aar_ature/l10n/app_localizations.dart';
 import '../mocks/mock_temperature_repository.dart';
 
 void main() {
-  testWidgets('today button appears after panning into the past and jumps back',
+  testWidgets('header icon shows "now"; away from now it jumps back to the current week',
       (WidgetTester tester) async {
     final now = DateTime.now();
     final repository = MockTemperatureRepository()
@@ -32,18 +33,35 @@ void main() {
     );
     await tester.pump();
 
-    // Initially the chart shows the present: no today button.
-    expect(find.text('Heute'), findsNothing);
+    final jump = find.byTooltip('Aktuelle Woche zeigen');
+    final live = find.bySemanticsLabel('Diagramm zeigt die neusten Daten');
+    final header = find.byType(ChartHeader).first;
+    TemperatureChart topChart() => tester.widget<TemperatureChart>(find.byType(TemperatureChart).first);
 
-    // Drag right to move back in time.
+    // Initially the chart shows the present: the live dot, no jump icon.
+    expect(live, findsOneWidget);
+    expect(jump, findsNothing);
+    final headerHeight = tester.getSize(header).height;
+
+    // Zoom out (drag up), then drag right to move back in time.
+    await tester.drag(find.byType(TemperatureChart).first, const Offset(0, -150));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.drag(find.byType(TemperatureChart).first, const Offset(200, 0));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Heute'), findsOneWidget);
+    expect(jump, findsOneWidget);
+    expect(live, findsNothing);
+    expect(tester.getSize(header).height, headerHeight);
 
-    await tester.tap(find.text('Heute'));
+    // Not only the arrow: the corner of the panel above and right of it
+    // jumps too.
+    await tester.tapAt(tester.getTopRight(header) + const Offset(-3, 3));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Heute'), findsNothing);
+    expect(live, findsOneWidget);
+    expect(jump, findsNothing);
+    final chart = topChart();
+    expect(chart.maxTime!.difference(chart.minTime!), const Duration(days: 7));
+    expect(DateTime.now().difference(chart.maxTime!), lessThan(const Duration(seconds: 5)));
   });
 }
