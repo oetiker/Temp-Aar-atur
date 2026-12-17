@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import '../services/temperature_service.dart';
 import '../services/temperature_repository_impl.dart';
@@ -16,13 +17,32 @@ class DataChart extends StatefulWidget {
   State<DataChart> createState() => _DataChartState();
 }
 
-class _DataChartState extends State<DataChart> {
+class _DataChartState extends State<DataChart> with SingleTickerProviderStateMixin {
   late TemperatureService _tempService;
   bool _loading = true;
   late DateTime _minTime;
   late DateTime _maxTime;
   final Duration _window = const Duration(days: 7);
   late ChartGestureHandler _gestureHandler;
+
+  /// Drives the window coasting on after the last finger has lifted.
+  late final Ticker _flingTicker = createTicker(_onFlingTick);
+
+  void _onFlingTick(Duration elapsed) {
+    _gestureHandler.flingTick(elapsed);
+    if (!_gestureHandler.isFlinging) _flingTicker.stop();
+  }
+
+  void _onPointerEvent(PointerEvent event) {
+    _gestureHandler.handlePointerEvent(event);
+    if (event is PointerDownEvent) _flingTicker.stop();
+    if (event is PointerUpEvent && _gestureHandler.isFlinging) {
+      // Elapsed time counts from the release.
+      _flingTicker
+        ..stop()
+        ..start();
+    }
+  }
 
   @override
   void initState() {
@@ -80,6 +100,7 @@ class _DataChartState extends State<DataChart> {
 
   /// Shows the week up to the present.
   void _showCurrentWeek() {
+    _gestureHandler.stopFling();
     final now = DateTime.now();
     _onTimeRangeChanged(now.subtract(_window), now);
   }
@@ -97,6 +118,7 @@ class _DataChartState extends State<DataChart> {
   void dispose() {
     // Clear the callback when widget is disposed
     TemperatureRepositoryImpl.clearDataUpdatedCallback();
+    _flingTicker.dispose();
     super.dispose();
   }
 
@@ -142,10 +164,10 @@ class _DataChartState extends State<DataChart> {
                 ],
               );
         return Listener(
-          onPointerDown: _gestureHandler.handlePointerEvent,
-          onPointerMove: _gestureHandler.handlePointerEvent,
-          onPointerUp: _gestureHandler.handlePointerEvent,
-          onPointerCancel: _gestureHandler.handlePointerEvent,
+          onPointerDown: _onPointerEvent,
+          onPointerMove: _onPointerEvent,
+          onPointerUp: _onPointerEvent,
+          onPointerCancel: _onPointerEvent,
           onPointerSignal: (event) => _gestureHandler.handlePointerSignal(event, _minTime, _maxTime),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,

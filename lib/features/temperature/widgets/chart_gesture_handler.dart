@@ -12,9 +12,27 @@ import 'package:material_ui/material_ui.dart';
 ///   a pinch on a window that ends at the present keeps it there and zooms
 ///   by the change in finger distance alone,
 /// * the mouse wheel zooms.
+///
+/// When the last finger lifts while the window is still moving, its edges
+/// coast on at their speed of the last [_sampleWindow] and slow down, until
+/// they come to rest, reach an edge, or the next touch.
 class ChartGestureHandler {
   static const Duration minSpan = Duration(hours: 4);
   static const Duration maxSpan = Duration(days: 30 * 14);
+
+  /// How much of its speed a coasting window keeps per second. At e^-6 it
+  /// coasts as far as it would move in a sixth of a second at full speed.
+  static final double flingDrag = exp(-6);
+
+  /// Coasting ends below this share of the speed at release.
+  static const double _flingRest = 0.01;
+
+  /// Moving slower than this share of its span per second, the window does
+  /// not coast.
+  static const double _flingMinSpeed = 0.05;
+
+  /// The window's speed at release is measured over this time.
+  static const Duration _sampleWindow = Duration(milliseconds: 100);
 
   /// No data before this.
   static final DateTime _earliest = DateTime(2020);
@@ -52,19 +70,93 @@ class ChartGestureHandler {
   /// spread (finger distance, or scale with more fingers) at its first update.
   ({int spanUs, double spread})? _nowPin;
 
+  /// Time stamp of the latest pointer event.
+  Duration _eventTime = Duration.zero;
+
+  /// The windows emitted while fingers were down, with their time stamps.
+  final List<({Duration t, int minUs, int maxUs})> _samples = [];
+
+  /// The coasting window: its edges and their speeds (µs per s) at release.
+  ({int minUs, int maxUs, double vMin, double vMax})? _fling;
+
+  bool get isFlinging => _fling != null;
+
+  void stopFling() => _fling = null;
+
   /// Feed every pointer event on the chart here, before the gesture
   /// recognizers see it: the scale details only carry the fingers' midpoint.
   void handlePointerEvent(PointerEvent event) {
+    _eventTime = event.timeStamp;
+    if (event is PointerDownEvent) {
+      stopFling();
+      if (_pointerX.isEmpty) _samples.clear();
+    }
     if (event is PointerDownEvent || event is PointerMoveEvent) {
       _pointerX[event.pointer] = event.localPosition.dx;
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       _pointerX.remove(event.pointer);
+      if (_pointerX.isEmpty) {
+        if (event is PointerUpEvent) _startFling(event.timeStamp);
+        _samples.clear();
+      }
     }
+  }
+
+  /// Lets the window coast if it was still moving when the last finger
+  /// lifted at [upTime].
+  void _startFling(Duration upTime) {
+    final recent = _samples.where((s) => s.t >= upTime - _sampleWindow).toList();
+    if (recent.length < 2) return;
+    final first = recent.first;
+    final last = recent.last;
+    final dt = (last.t - first.t).inMicroseconds / Duration.microsecondsPerSecond;
+    if (dt <= 0) return;
+    final vMin = (last.minUs - first.minUs) / dt;
+    final vMax = (last.maxUs - first.maxUs) / dt;
+    final span = last.maxUs - last.minUs;
+    if (max(vMin.abs(), vMax.abs()) < span * _flingMinSpeed) return;
+    _fling = (minUs: last.minUs, maxUs: last.maxUs, vMin: vMin, vMax: vMax);
   }
 
   void handleScaleStart(ScaleStartDetails details) {
     // The recognizer restarts the gesture whenever a finger is added or lifted.
     _resetPinch();
+  }
+
+  /// Moves the coasting window to where it is [elapsed] after release.
+  void flingTick(Duration elapsed) {
+    final fling = _fling;
+    if (fling == null) return;
+    final t = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    // Speed falls as flingDrag^t; this is how far unit speed has gone by t.
+    final decay = pow(flingDrag, t).toDouble();
+    final travel = (decay - 1) / log(flingDrag);
+    var minUs = fling.minUs + fling.vMin * travel;
+    var maxUs = fling.maxUs + fling.vMax * travel;
+    var done = decay < _flingRest;
+
+    final span = (maxUs - minUs).clamp(minSpan.inMicroseconds.toDouble(), maxSpan.inMicroseconds.toDouble());
+    if (span != maxUs - minUs) {
+      final centre = (minUs + maxUs) / 2;
+      minUs = centre - span / 2;
+      maxUs = centre + span / 2;
+      done = true;
+    }
+    // Held back by the present or the first data: shift the window in and
+    // stop, unless it only overshot by a hair (the present moves on too).
+    final latestUs = DateTime.now().microsecondsSinceEpoch;
+    final earliestUs = _earliest.microsecondsSinceEpoch;
+    final over = maxUs > latestUs ? maxUs - latestUs : (minUs < earliestUs ? minUs - earliestUs : 0.0);
+    if (over != 0) {
+      minUs -= over;
+      maxUs -= over;
+      if (over.abs() > span / 100) done = true;
+    }
+    if (done) stopFling();
+    _emit(_clip(
+      DateTime.fromMicrosecondsSinceEpoch(minUs.round()),
+      DateTime.fromMicrosecondsSinceEpoch(maxUs.round()),
+    ));
   }
 
   void _resetPinch() {
@@ -102,11 +194,18 @@ class ChartGestureHandler {
 
   void handlePointerSignal(PointerSignalEvent event, DateTime minTime, DateTime maxTime) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    stopFling();
     // One wheel notch (about 100 px) zooms by about 20 %.
     _emit(_zoom(1.0 + event.scrollDelta.dy / 500, minTime, maxTime));
   }
 
-  void _emit((DateTime, DateTime) range) => onTimeRangeChanged(range.$1, range.$2);
+  void _emit((DateTime, DateTime) range) {
+    if (_pointerX.isNotEmpty) {
+      _samples.add((t: _eventTime, minUs: range.$1.microsecondsSinceEpoch, maxUs: range.$2.microsecondsSinceEpoch));
+      _samples.removeWhere((s) => s.t < _eventTime - _sampleWindow);
+    }
+    onTimeRangeChanged(range.$1, range.$2);
+  }
 
   /// The window maps time linearly onto the plot. Two fingers fix that
   /// mapping: each keeps the time it touched. Where the result would pass

@@ -45,6 +45,8 @@ class ChartConstants {
   
   /// The value axis always shows at least this many degrees.
   static const double minValueSpan = 3.0;
+  static const double valueEaseSeconds = 0.15;     // Time constant of the value axis easing to a new range
+  static const double valueEaseDone = 0.005;        // °C: closer than this, the easing stops
 
   // Background panel styling
   static const double backgroundAlpha = 0.5;        // Chart background opacity

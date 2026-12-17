@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 import 'package:time_axis_ticks/time_axis_ticks.dart';
@@ -67,13 +69,49 @@ class TemperatureChart extends StatefulWidget {
   State<TemperatureChart> createState() => _TemperatureChartState();
 }
 
-class _TemperatureChartState extends State<TemperatureChart> {
+class _TemperatureChartState extends State<TemperatureChart> with SingleTickerProviderStateMixin {
   static const _labelTextStyle = TextStyle(color: Colors.white, fontSize: AppConstants.chartLabelSize);
 
   late DateTime _minTime;
   late DateTime _maxTime;
   Timer? _dataCheckTimer;
   bool _lastBuildHadData = true;
+
+  /// The value range drawn now, and the one it eases towards: the axis
+  /// visibly zooms and shifts instead of jumping.
+  ({double min, double max})? _shownRange;
+  ({double min, double max}) _targetRange = (min: 0, max: 0);
+  late final Ticker _rangeTicker = createTicker(_easeRange);
+  Duration _lastRangeTick = Duration.zero;
+
+  void _easeRange(Duration elapsed) {
+    final shown = _shownRange;
+    if (shown == null) return;
+    final dt = (elapsed - _lastRangeTick).inMicroseconds / Duration.microsecondsPerSecond;
+    _lastRangeTick = elapsed;
+    final k = 1 - math.exp(-dt / ChartConstants.valueEaseSeconds);
+    final target = _targetRange;
+    final next = (min: shown.min + (target.min - shown.min) * k, max: shown.max + (target.max - shown.max) * k);
+    final done = (target.min - next.min).abs() < ChartConstants.valueEaseDone &&
+        (target.max - next.max).abs() < ChartConstants.valueEaseDone;
+    if (done) _rangeTicker.stop();
+    setState(() => _shownRange = done ? target : next);
+  }
+
+  /// Sets where the value axis goes; [snap] puts it there at once.
+  ({double min, double max}) _rangeFor(({double min, double max}) target, {required bool snap}) {
+    _targetRange = target;
+    final shown = _shownRange;
+    if (snap || shown == null) {
+      _rangeTicker.stop();
+      return _shownRange = target;
+    }
+    if (shown != target && !_rangeTicker.isActive) {
+      _lastRangeTick = Duration.zero;
+      _rangeTicker.start();
+    }
+    return shown;
+  }
 
   final _measureLabel = TextPainterLabelMeasurer(style: _labelTextStyle);
 
@@ -168,6 +206,7 @@ class _TemperatureChartState extends State<TemperatureChart> {
   @override
   void dispose() {
     _dataCheckTimer?.cancel();
+    _rangeTicker.dispose();
     _disposeLabelPainters();
     super.dispose();
   }
@@ -241,7 +280,8 @@ class _TemperatureChartState extends State<TemperatureChart> {
     }
 
     final tickFormats = _tickFormats(context);
-    final range = _valueRange(data);
+    // Jump straight to the first range, and to data arriving in an empty window.
+    final range = _rangeFor(_valueRange(data), snap: !hasData || !hadData);
     final temperatureTicks = ChartAxisBuilder.generateTemperatureTicks(range.min, range.max);
     final majorTemperatureTicks = temperatureTicks['major']!;
     final minorTemperatureTicks = temperatureTicks['minor']!;
