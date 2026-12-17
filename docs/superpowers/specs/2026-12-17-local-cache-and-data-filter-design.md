@@ -165,8 +165,11 @@ The filter runs when data is shown, never when data is fetched or stored.
 - The temperature circles on the first tab show the newest reading that
   passed the filter, as long as it is at most 60 minutes old (measured
   against the current time). Older than that, a circle shows the same "?" it
-  shows today when there is no data. This also covers a sensor that has
-  stopped sending. The box with the last measurement time and battery voltage
+  shows today when there is no data, plus a line "offline since <time>"
+  (de: "offline seit …", fr: "hors ligne depuis …", via the app's ARB files),
+  where <time> is the time of that last good reading: "H:mm" when it was
+  today, "d.M. H:mm" otherwise. Without any good reading, only "?" is shown.
+  This also covers a sensor that has stopped sending. The box with the last measurement time and battery voltage
   keeps using the raw battery series. A reading may be shown and then hidden
   after a later refresh (the rules look up to one hour ahead); that is
   accepted.
