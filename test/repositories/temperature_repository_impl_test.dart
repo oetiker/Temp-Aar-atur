@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_repository_impl.dart';
 
-// Note: These are integration-style tests that would benefit from HTTP mocking
-// For now, they test the logic but may make actual HTTP calls
+// Parsing and plausibility tests. Only the test tagged `network` calls the live
+// API; the startup and cache wiring is tested in
+// temperature_repository_wiring_test.dart with a mock HTTP client.
 void main() {
   late TemperatureRepositoryImpl repository;
 

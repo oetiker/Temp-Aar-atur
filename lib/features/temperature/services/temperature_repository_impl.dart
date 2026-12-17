@@ -7,24 +7,58 @@ import 'temperature_repository.dart';
 import 'block_cache.dart';
 import 'block_codec.dart';
 import 'block_loader.dart';
+import 'block_store.dart';
 import 'block_store_factory.dart';
 import 'raw_readings.dart';
 import '../models/data_loading_level.dart';
 import '../../../core/exceptions/temperature_exceptions.dart';
 
 class TemperatureRepositoryImpl implements TemperatureRepository {
-  static final RawReadings _readings = RawReadings();
+  static DateTime Function() _clock = DateTime.now;
+  static Duration Function(int attempt) _retryDelay =
+      (attempt) => Duration(seconds: (attempt + 1) * 2);
+  static RawReadings _readings = RawReadings();
   // Completed weeks are kept on the device; the rest comes from the network.
-  static final BlockCache _cache = BlockCache(
-    store: createBlockStore(),
-    network: (start, end) => _fetchWithStartEndParameters(
-      (start.millisecondsSinceEpoch / 1000).floor(),
-      (end.millisecondsSinceEpoch / 1000).floor(),
-    ),
-    merge: _mergeBatch,
-  );
+  static BlockCache _cache = _newCache(createBlockStore());
   // Fixed 7-day blocks, fetched at most once each and up to 4 in parallel.
-  static final BlockLoader _blocks = BlockLoader(fetch: _cache.fetch);
+  static BlockLoader _blocks = _newLoader();
+
+  static BlockCache _newCache(BlockStore store) => BlockCache(
+        store: store,
+        network: (start, end) => _fetchWithStartEndParameters(
+          (start.millisecondsSinceEpoch / 1000).floor(),
+          (end.millisecondsSinceEpoch / 1000).floor(),
+        ),
+        merge: _mergeBatch,
+        clock: () => _clock(),
+      );
+
+  static BlockLoader _newLoader() =>
+      BlockLoader(fetch: _cache.fetch, clock: () => _clock());
+
+  /// Resets the state shared by all instances, with a [store], [clock] and
+  /// retry delay of the test's choosing. Not used by the app.
+  @visibleForTesting
+  static void resetForTesting({
+    required BlockStore store,
+    required DateTime Function() clock,
+    Duration retryDelay = Duration.zero,
+  }) {
+    _clock = clock;
+    _retryDelay = (_) => retryDelay;
+    _readings = RawReadings();
+    _cache = _newCache(store);
+    _blocks = _newLoader();
+    _isOffline = false;
+    _onDataUpdated = null;
+    _lastLatestCall = _currentBlockStart();
+  }
+
+  static int _currentBlockStart() =>
+      BlockLoader.blockStartOf(BlockLoader.blockIndexOf(_clock()))
+          .millisecondsSinceEpoch ~/
+      1000;
+
   static Function()? _onDataUpdated; // Callback for when data is updated
   
   @override
@@ -44,14 +78,11 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   
   // `last=` covers only the current week; the weeks before come from the
   // block loader (see [updateLatestData]).
-  static int _lastLatestCall =
-      BlockLoader.blockStartOf(BlockLoader.blockIndexOf(DateTime.now()))
-              .millisecondsSinceEpoch ~/
-          1000;
+  static int _lastLatestCall = _currentBlockStart();
   
   @override
   Future<bool> updateLatestData({int maxRetries = 3}) async {
-    int now = (DateTime.now().millisecondsSinceEpoch / 1000).floor();
+    int now = (_clock().millisecondsSinceEpoch / 1000).floor();
     int interval = now - _lastLatestCall;
     if (interval < 10) {
       return true;
@@ -68,7 +99,7 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   }
 
   static Future<bool> _ensurePreviousWeek() {
-    final current = BlockLoader.blockIndexOf(DateTime.now());
+    final current = BlockLoader.blockIndexOf(_clock());
     return _blocks.ensure(
       BlockLoader.blockStartOf(current - 1),
       BlockLoader.blockStartOf(current),
@@ -81,7 +112,7 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   }
   
   Future<bool> _fetchWithLastParameter(int intervalSeconds, {int maxRetries = 3}) async {
-    int now = (DateTime.now().millisecondsSinceEpoch / 1000).floor();
+    int now = (_clock().millisecondsSinceEpoch / 1000).floor();
 
     for (int attempt = 0; attempt < maxRetries; attempt++) {
       try {
@@ -129,7 +160,7 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
           _isOffline = true;
           return false;
         }
-        await Future.delayed(Duration(seconds: (attempt + 1) * 2));
+        await Future.delayed(_retryDelay(attempt));
       }
     }
 
@@ -140,7 +171,7 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   /// Fetches one block; null after the retries failed, `{}` for no content.
   static Future<SeriesMap?> _fetchWithStartEndParameters(int startEpoch, int endEpoch, {int maxRetries = 3}) async {
     // Safety check: Never request data from the future
-    final nowEpoch = (DateTime.now().millisecondsSinceEpoch / 1000).floor();
+    final nowEpoch = (_clock().millisecondsSinceEpoch / 1000).floor();
     if (endEpoch > nowEpoch) {
       endEpoch = nowEpoch;
     }
@@ -188,7 +219,7 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
           _isOffline = true;
           return null;
         }
-        await Future.delayed(Duration(seconds: (attempt + 1) * 2));
+        await Future.delayed(_retryDelay(attempt));
       }
     }
 
