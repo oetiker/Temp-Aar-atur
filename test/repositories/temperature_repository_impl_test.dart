@@ -10,6 +10,29 @@ void main() {
     repository = TemperatureRepositoryImpl();
   });
 
+  group('parseResponse', () {
+    test('keeps out-of-range readings', () {
+      final s = TemperatureRepositoryImpl.parseResponse({
+        'waterTempFaehrweg': [
+          ['2026-12-14T11:02:00.0Z', '38.52'],
+          ['2026-12-14T11:07:00.0Z', '7.1'],
+        ],
+      });
+      expect(s['waterTempFaehrweg']!.map((p) => p['v']), [38.52, 7.1]);
+    });
+
+    test('sorts rows by time', () {
+      final s = TemperatureRepositoryImpl.parseResponse({
+        'airTempFaehrweg': [
+          ['2026-12-14T11:07:00.0Z', '7.1'],
+          ['2026-12-14T11:02:00.0Z', '6.0'],
+        ],
+      });
+      expect(s['airTempFaehrweg']!.map((p) => p['v']), [6.0, 7.1]);
+      expect(s['airTempFaehrweg']!.first['t'], DateTime.utc(2026, 12, 14, 11, 2));
+    });
+  });
+
   group('isPlausibleReading', () {
     test('air accepts -20 .. 50 °C', () {
       expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', -20), isTrue);

@@ -4,24 +4,37 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
 import 'temperature_repository.dart';
+import 'block_cache.dart';
+import 'block_codec.dart';
 import 'block_loader.dart';
+import 'block_store_factory.dart';
+import 'raw_readings.dart';
 import '../models/data_loading_level.dart';
 import '../../../core/exceptions/temperature_exceptions.dart';
-import '../../../core/utils/time_series.dart';
 
 class TemperatureRepositoryImpl implements TemperatureRepository {
-  static final Map<String, List<Map<String, dynamic>>> _dataReadings = {};
-  // Fixed 7-day blocks, fetched at most once each and up to 4 in parallel.
-  static final BlockLoader _blocks = BlockLoader(
-    fetch: (start, end) => _fetchWithStartEndParameters(
+  static final RawReadings _readings = RawReadings();
+  // Completed weeks are kept on the device; the rest comes from the network.
+  static final BlockCache _cache = BlockCache(
+    store: createBlockStore(),
+    network: (start, end) => _fetchWithStartEndParameters(
       (start.millisecondsSinceEpoch / 1000).floor(),
       (end.millisecondsSinceEpoch / 1000).floor(),
     ),
+    merge: _mergeBatch,
   );
+  // Fixed 7-day blocks, fetched at most once each and up to 4 in parallel.
+  static final BlockLoader _blocks = BlockLoader(fetch: _cache.fetch);
   static Function()? _onDataUpdated; // Callback for when data is updated
   
   @override
-  Map<String, List<Map<String, dynamic>>> get data => _dataReadings;
+  Map<String, List<Map<String, dynamic>>> get data => _readings.data;
+
+  @override
+  int get revision => _readings.revision;
+
+  @override
+  List<DataRange> changesSince(int revision) => _readings.changesSince(revision);
   
   // Shared like the data and the block loader.
   static bool _isOffline = false;
@@ -29,8 +42,12 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   @override
   bool get isOffline => _isOffline;
   
+  // `last=` covers only the current week; the weeks before come from the
+  // block loader (see [updateLatestData]).
   static int _lastLatestCall =
-      (DateTime.now().millisecondsSinceEpoch / 1000).floor() - 14 * 24 * 3600;
+      BlockLoader.blockStartOf(BlockLoader.blockIndexOf(DateTime.now()))
+              .millisecondsSinceEpoch ~/
+          1000;
   
   @override
   Future<bool> updateLatestData({int maxRetries = 3}) async {
@@ -40,7 +57,22 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
       return true;
     }
 
-    return await _fetchWithLastParameter(interval, maxRetries: maxRetries);
+    // Until it has succeeded once, every call also makes sure the week before
+    // the current one is there. The loader de-duplicates loaded and pending
+    // blocks, so asking again is cheap. Its failure does not change the result.
+    final results = await Future.wait([
+      _fetchWithLastParameter(interval, maxRetries: maxRetries),
+      _ensurePreviousWeek(),
+    ]);
+    return results.first;
+  }
+
+  static Future<bool> _ensurePreviousWeek() {
+    final current = BlockLoader.blockIndexOf(DateTime.now());
+    return _blocks.ensure(
+      BlockLoader.blockStartOf(current - 1),
+      BlockLoader.blockStartOf(current),
+    );
   }
   
   @override
@@ -71,12 +103,12 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
       switch (response.statusCode) {
         case 200:
           try {
-            _processResponseData(json.decode(response.body));
+            _mergeBatch(parseResponse(json.decode(response.body)));
             _isOffline = false;
             _lastLatestCall = now;
             return true;
           } catch (e, stack) {
-            debugPrint('[TemperatureRepositoryImpl] Exception in _processResponseData: $e\n$stack');
+            debugPrint('[TemperatureRepositoryImpl] Exception while merging latest data: $e\n$stack');
             rethrow;
           }
         case 204: // no content
@@ -105,7 +137,8 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
     return false;
   }
   
-  static Future<bool> _fetchWithStartEndParameters(int startEpoch, int endEpoch, {int maxRetries = 3}) async {
+  /// Fetches one block; null after the retries failed, `{}` for no content.
+  static Future<SeriesMap?> _fetchWithStartEndParameters(int startEpoch, int endEpoch, {int maxRetries = 3}) async {
     // Safety check: Never request data from the future
     final nowEpoch = (DateTime.now().millisecondsSinceEpoch / 1000).floor();
     if (endEpoch > nowEpoch) {
@@ -113,7 +146,7 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
     }
     if (startEpoch > nowEpoch) {
       // If start is in future, no valid data range exists
-      return false;
+      return null;
     }
 
     for (int attempt = 0; attempt < maxRetries; attempt++) {
@@ -135,17 +168,17 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
 
         switch (response.statusCode) {
           case 200:
-            _processResponseData(json.decode(response.body));
+            final series = parseResponse(json.decode(response.body));
             _isOffline = false;
-            return true;
+            return series;
           case 204: // no content
             _isOffline = false;
-            return true;
+            return {};
           default:
             debugPrint('[TemperatureRepositoryImpl] Unexpected status code: ${response.statusCode}');
             if (attempt == maxRetries - 1) {
               _isOffline = true;
-              return false;
+              return null;
             }
             break;
         }
@@ -153,14 +186,14 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
         debugPrint('[TemperatureRepositoryImpl] Exception during fetch: $e');
         if (attempt == maxRetries - 1) {
           _isOffline = true;
-          return false;
+          return null;
         }
         await Future.delayed(Duration(seconds: (attempt + 1) * 2));
       }
     }
 
     _isOffline = true;
-    return false;
+    return null;
   }
   
   /// Plausible value ranges (inclusive) per series. Readings outside are sensor
@@ -178,37 +211,31 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
     return value >= range.$1 && value <= range.$2;
   }
 
-  static void _processResponseData(Map<String, dynamic> responseData) {
-    bool dataAdded = false;
-    
-    for (String key in responseData.keys) {
-      final existingData = _dataReadings[key] ?? const [];
-
-      final incoming = <Map<String, dynamic>>[
-        for (final List<dynamic> row in responseData[key])
-          if (isPlausibleReading(key, double.parse(row[1])))
-            {'t': DateTime.parse(row[0]), 'v': double.parse(row[1])},
+  /// Parses a server response into readings, sorted by time per series.
+  /// Nothing is filtered: every row the server sent is kept.
+  static SeriesMap parseResponse(Map<String, dynamic> json) {
+    final series = <String, List<Map<String, dynamic>>>{};
+    for (final entry in json.entries) {
+      final points = <Map<String, dynamic>>[
+        for (final List<dynamic> row in entry.value)
+          {'t': DateTime.parse(row[0]), 'v': double.parse(row[1])},
       ];
-      if (incoming.isEmpty) continue;
       // The server returns rows in time order; sort only if it ever does not.
-      for (var i = 1; i < incoming.length; i++) {
-        if ((incoming[i]['t'] as DateTime).isBefore(incoming[i - 1]['t'] as DateTime)) {
-          incoming.sort((a, b) => (a['t'] as DateTime).compareTo(b['t'] as DateTime));
+      for (var i = 1; i < points.length; i++) {
+        if ((points[i]['t'] as DateTime).isBefore(points[i - 1]['t'] as DateTime)) {
+          points.sort((a, b) => (a['t'] as DateTime).compareTo(b['t'] as DateTime));
           break;
         }
       }
-
-      // Linear merge keeps the series sorted (the chart relies on that) without
-      // rebuilding a timestamp set and re-sorting everything for every chunk.
-      final merged = mergeSortedByTime(existingData, incoming);
-      if (merged.length != existingData.length) {
-        _dataReadings[key] = merged;
-        dataAdded = true;
-      }
+      series[entry.key] = points;
     }
-    
-    // Notify listeners that data was updated
-    if (dataAdded && _onDataUpdated != null) {
+    return series;
+  }
+
+  /// The one merge path for `last=` data and blocks (from the network or the
+  /// store): records the change and tells the listener.
+  static void _mergeBatch(SeriesMap batch) {
+    if (_readings.merge(batch) && _onDataUpdated != null) {
       debugPrint('[TemperatureRepositoryImpl] Notifying data updated callback');
       _onDataUpdated!();
     }
