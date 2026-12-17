@@ -17,12 +17,25 @@ const _dbVersion = 1;
 ///
 /// Every future completes on success, error and abort. If IndexedDB is
 /// missing or blocked, reads give null and writes are dropped; the next call
-/// tries to open the database again.
+/// tries to open the database again. An open that never answers is given up
+/// after [openTimeout]; the store then stays unavailable for the session.
 class WebBlockStore implements BlockStore {
+  /// [indexedDb], [version] and [openTimeout] exist for tests only.
+  WebBlockStore({
+    web.IDBFactory Function()? indexedDb,
+    this._version = _dbVersion,
+    this._openTimeout = const Duration(seconds: 5),
+  }) : _indexedDb = indexedDb ?? (() => web.window.indexedDB);
+
+  final web.IDBFactory Function() _indexedDb;
+  final int _version;
+  final Duration _openTimeout;
   Future<web.IDBDatabase?>? _db;
+  bool _unavailable = false;
 
   Future<web.IDBDatabase?> _open() {
-    return _db ??= _openDatabase().then((db) {
+    if (_unavailable) return Future.value(null);
+    return _db ??= _openChecked().then((db) {
       if (db == null) {
         _db = null; // do not remember a failure
       } else {
@@ -37,15 +50,39 @@ class WebBlockStore implements BlockStore {
     });
   }
 
-  Future<web.IDBDatabase?> _openDatabase() {
-    final completer = Completer<web.IDBDatabase?>();
+  /// Opens the database; if it exists without the `blocks` store, deletes it
+  /// and opens it once more.
+  Future<web.IDBDatabase?> _openChecked() async {
+    var result = await _openOnce();
+    if (result.missingStore) {
+      await _deleteDatabase();
+      result = await _openOnce();
+      if (result.missingStore) return null;
+    }
+    return result.db;
+  }
+
+  Future<({web.IDBDatabase? db, bool missingStore})> _openOnce() {
+    final completer = Completer<({web.IDBDatabase? db, bool missingStore})>();
+    Timer? timer;
+    void finish(web.IDBDatabase? db, {bool missingStore = false}) {
+      timer?.cancel();
+      if (!completer.isCompleted) {
+        completer.complete((db: db, missingStore: missingStore));
+      }
+    }
+
     void fail(String why) {
       debugPrint('WebBlockStore: cannot open IndexedDB: $why');
-      if (!completer.isCompleted) completer.complete(null);
+      finish(null);
     }
 
     try {
-      final request = web.window.indexedDB.open(_dbName, _dbVersion);
+      final request = _indexedDb().open(_dbName, _version);
+      timer = Timer(_openTimeout, () {
+        _unavailable = true;
+        fail('no answer within $_openTimeout');
+      });
       request.onupgradeneeded = ((web.Event _) {
         try {
           final db = request.result as web.IDBDatabase;
@@ -53,18 +90,46 @@ class WebBlockStore implements BlockStore {
             db.createObjectStore(_storeName);
           }
         } catch (e) {
+          // Do not commit a database without the store.
+          try {
+            request.transaction?.abort();
+          } catch (_) {}
           fail('upgrade: $e');
         }
       }).toJS;
       request.onsuccess = ((web.Event _) {
-        if (!completer.isCompleted) {
-          completer.complete(request.result as web.IDBDatabase);
+        final db = request.result as web.IDBDatabase;
+        if (completer.isCompleted) {
+          db.close(); // answered too late: do not leak the connection
+        } else if (!db.objectStoreNames.contains(_storeName)) {
+          db.close();
+          finish(null, missingStore: true);
+        } else {
+          finish(db);
         }
       }).toJS;
       request.onerror = ((web.Event _) => fail('error')).toJS;
       request.onblocked = ((web.Event _) => fail('blocked')).toJS;
     } catch (e) {
       fail('$e');
+    }
+    return completer.future;
+  }
+
+  Future<void> _deleteDatabase() {
+    final completer = Completer<void>();
+    void done([web.Event? _]) {
+      if (!completer.isCompleted) completer.complete();
+    }
+
+    try {
+      final request = _indexedDb().deleteDatabase(_dbName);
+      request.onsuccess = done.toJS;
+      request.onerror = done.toJS;
+      request.onblocked = done.toJS;
+    } catch (e) {
+      debugPrint('WebBlockStore: cannot delete IndexedDB: $e');
+      done();
     }
     return completer.future;
   }
