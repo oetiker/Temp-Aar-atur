@@ -138,6 +138,139 @@ void main() {
           durationCloseTo(const Duration(days: 14), const Duration(seconds: 1)));
     });
   });
+
+  group('inertia', () {
+    var clock = Duration.zero;
+
+    void pointer(PointerEvent Function(Duration t) make) => handler.handlePointerEvent(make(clock));
+
+    void update(Offset delta, int pointers, {double scale = 1}) => handler.handleScaleUpdate(
+          ScaleUpdateDetails(
+            focalPointDelta: delta,
+            pointerCount: pointers,
+            horizontalScale: scale,
+            scale: scale,
+          ),
+          minTime,
+          maxTime,
+          size,
+          plotLeft: plotLeft,
+          plotWidth: plotWidth,
+        );
+
+    /// One finger dragging by [step] every 16 ms for [frames] frames.
+    void drag(Offset step, {int frames = 8}) {
+      var x = 200.0;
+      pointer((t) => PointerDownEvent(pointer: 1, position: Offset(x, 300), timeStamp: t));
+      handler.handleScaleStart(ScaleStartDetails(pointerCount: 1));
+      for (var f = 0; f < frames; f++) {
+        clock += const Duration(milliseconds: 16);
+        x += step.dx;
+        pointer((t) => PointerMoveEvent(pointer: 1, position: Offset(x, 300), timeStamp: t));
+        update(step, 1);
+      }
+    }
+
+    void lift(int id) => pointer((t) => PointerUpEvent(pointer: id, position: const Offset(0, 300), timeStamp: t));
+
+    void tick(int ms) => handler.flingTick(Duration(milliseconds: ms));
+
+    setUp(() => clock = const Duration(seconds: 1));
+
+    test('a flung pan coasts, slows down and keeps the span', () {
+      drag(const Offset(10, 0));
+      final speedUs = maxTime.difference(minTime).inMicroseconds * 2 * (10 / size.width) / 0.016;
+      final span = maxTime.difference(minTime);
+      lift(1);
+      expect(handler.isFlinging, isTrue);
+      final released = maxTime;
+      tick(100);
+      final first = released.difference(maxTime);
+      tick(200);
+      final second = released.difference(maxTime) - first;
+      expect(second, greaterThan(Duration.zero));
+      expect(second, lessThan(first));
+      tick(5000);
+      expect(handler.isFlinging, isFalse);
+      expect(maxTime.difference(minTime), span);
+      // In all it coasts on for a sixth of a second's worth of its speed.
+      final coasted = released.difference(maxTime).inMicroseconds;
+      expect(coasted / speedUs, closeTo(1 / 6, 0.03));
+    });
+
+    test('a finger that rests before lifting does not coast', () {
+      drag(const Offset(10, 0));
+      clock += const Duration(milliseconds: 200);
+      lift(1);
+      expect(handler.isFlinging, isFalse);
+    });
+
+    test('a touch stops the coasting', () {
+      drag(const Offset(10, 0));
+      lift(1);
+      tick(50);
+      pointer((t) => PointerDownEvent(pointer: 7, position: const Offset(200, 300), timeStamp: t));
+      expect(handler.isFlinging, isFalse);
+      final stopped = maxTime;
+      tick(150);
+      expect(maxTime, stopped);
+    });
+
+    test('coasting ends at the present', () {
+      maxTime = DateTime.now().subtract(const Duration(hours: 1));
+      minTime = maxTime.subtract(const Duration(days: 7));
+      drag(const Offset(-30, 0), frames: 3);
+      lift(1);
+      tick(100);
+      tick(200);
+      expect(handler.isFlinging, isFalse);
+    });
+
+    test('a released pinch keeps zooming once both fingers are up', () {
+      var a = 150.0, b = 250.0;
+      pointer((t) => PointerDownEvent(pointer: 1, position: Offset(a, 300), timeStamp: t));
+      pointer((t) => PointerDownEvent(pointer: 2, position: Offset(b, 300), timeStamp: t));
+      handler.handleScaleStart(ScaleStartDetails(pointerCount: 2));
+      for (var f = 0; f < 8; f++) {
+        clock += const Duration(milliseconds: 16);
+        a -= 5;
+        b += 5;
+        pointer((t) => PointerMoveEvent(pointer: 1, position: Offset(a, 300), timeStamp: t));
+        pointer((t) => PointerMoveEvent(pointer: 2, position: Offset(b, 300), timeStamp: t));
+        update(Offset.zero, 2, scale: (b - a) / 100);
+      }
+      lift(1);
+      // One finger still down: no coasting yet.
+      expect(handler.isFlinging, isFalse);
+      lift(2);
+      expect(handler.isFlinging, isTrue);
+      final released = maxTime.difference(minTime);
+      tick(100);
+      expect(maxTime.difference(minTime), lessThan(released));
+    });
+
+    test('a pinch released at the present keeps zooming there', () {
+      maxTime = DateTime.now();
+      minTime = maxTime.subtract(const Duration(days: 7));
+      var a = 200.0, b = 300.0;
+      pointer((t) => PointerDownEvent(pointer: 1, position: Offset(a, 300), timeStamp: t));
+      pointer((t) => PointerDownEvent(pointer: 2, position: Offset(b, 300), timeStamp: t));
+      handler.handleScaleStart(ScaleStartDetails(pointerCount: 2));
+      for (var f = 0; f < 8; f++) {
+        clock += const Duration(milliseconds: 16);
+        b -= 4;
+        pointer((t) => PointerMoveEvent(pointer: 1, position: Offset(a, 300), timeStamp: t));
+        pointer((t) => PointerMoveEvent(pointer: 2, position: Offset(b, 300), timeStamp: t));
+        update(Offset.zero, 2, scale: (b - a) / 100);
+      }
+      lift(1);
+      lift(2);
+      final released = maxTime.difference(minTime);
+      tick(100);
+      expect(maxTime.difference(minTime), greaterThan(released));
+      expect(DateTime.now().difference(maxTime), lessThan(const Duration(seconds: 1)));
+    });
+  });
 }
 
 Matcher durationCloseTo(Duration expected, Duration delta) => predicate<Duration>(
