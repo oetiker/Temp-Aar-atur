@@ -97,6 +97,13 @@ void main() {
     expect(networkArgs.single, (start, partialEnd));
   });
 
+  test('a partly fetched block is merged but never stored', () async {
+    final partialEnd = DateTime.utc(2026, 12, 10, 8);
+    expect(await make().fetch(start, partialEnd), isTrue);
+    expect(merged, hasLength(1));
+    expect(await store.read(index), isNull);
+  });
+
   test('the current block is merged but not stored', () async {
     final current = DateTime.utc(2026, 12, 14);
     answer = {

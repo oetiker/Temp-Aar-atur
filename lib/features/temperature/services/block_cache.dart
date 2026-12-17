@@ -58,7 +58,10 @@ class BlockCache {
     };
     merge(trimmed);
 
-    if (blockEnd.isBefore(requestedAt.subtract(_settleTime))) {
+    // A range clipped by the caller's "now" covers only part of the block,
+    // even if the block counts as complete by the time the answer is in.
+    final coversBlock = !end.isBefore(blockEnd);
+    if (coversBlock && blockEnd.isBefore(requestedAt.subtract(_settleTime))) {
       await _tryStore(index, start, trimmed);
     }
     return true;
