@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../models/data_loading_level.dart';
 
 /// Fetches the readings for [start]..[end] and reports success.
 typedef BlockFetcher = Future<bool> Function(DateTime start, DateTime end);
@@ -99,38 +98,4 @@ class BlockLoader {
 
   /// Whether every block covering [start]..[end] (up to now) is loaded.
   bool hasData(DateTime start, DateTime end) => _blocks(start, end).every(_loaded.contains);
-
-  /// The parts of [start]..[end] (up to now) that are not loaded yet.
-  List<DataRange> missing(DateTime start, DateTime end) =>
-      _merge(_blocks(start, end).where((i) => !_loaded.contains(i)));
-
-  /// The loaded data, as merged ranges.
-  List<DataRange> get loadedRanges => _merge(_loaded.toList()..sort());
-
-  List<DataRange> _merge(Iterable<int> blocks) {
-    final result = <DataRange>[];
-    int? runStart;
-    int? prev;
-    void close() {
-      if (runStart != null) {
-        result.add(DataRange(start: _blockStart(runStart), end: _blockStart(prev! + 1)));
-      }
-    }
-
-    for (final i in blocks) {
-      if (prev == null || i != prev + 1) {
-        close();
-        runStart = i;
-      }
-      prev = i;
-    }
-    close();
-    return result;
-  }
-
-  /// Forgets everything that was loaded. Requests in flight still complete.
-  void clear() {
-    _loaded.clear();
-    _queue.clear();
-  }
 }

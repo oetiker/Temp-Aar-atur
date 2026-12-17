@@ -271,6 +271,40 @@ void main() {
       expect(DateTime.now().difference(maxTime), lessThan(const Duration(seconds: 1)));
     });
   });
+
+  group('mouse wheel', () {
+    void wheel(double x, double dy) => handler.handlePointerSignal(
+          PointerScrollEvent(position: Offset(x, 300), scrollDelta: Offset(0, dy)),
+          minTime,
+          maxTime,
+          plotLeft: plotLeft,
+          plotWidth: plotWidth,
+        );
+
+    test('zooming in keeps the time under the cursor in place', () {
+      final held = timeAt(150);
+      final span = maxTime.difference(minTime);
+      wheel(150, -100);
+      expect(maxTime.difference(minTime), lessThan(span));
+      expectClose(timeAt(150), held);
+    });
+
+    test('zooming out keeps the time under the cursor in place', () {
+      final held = timeAt(350);
+      final span = maxTime.difference(minTime);
+      wheel(350, 100);
+      expect(maxTime.difference(minTime), greaterThan(span));
+      expectClose(timeAt(350), held);
+    });
+
+    test('a window at the present stays there and zooms out', () {
+      maxTime = DateTime.now();
+      minTime = maxTime.subtract(const Duration(days: 2));
+      wheel(150, 100);
+      expect(maxTime.difference(minTime), greaterThan(const Duration(days: 2)));
+      expect(DateTime.now().difference(maxTime).inSeconds.abs(), lessThan(2));
+    });
+  });
 }
 
 Matcher durationCloseTo(Duration expected, Duration delta) => predicate<Duration>(

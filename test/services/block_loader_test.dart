@@ -102,16 +102,4 @@ void main() {
     expect(requested.single.$2, now);
     expect(l.hasData(now.subtract(const Duration(days: 1)), now.add(const Duration(days: 30))), isFalse);
   });
-
-  test('loadedRanges merges adjacent blocks', () async {
-    final l = loader(maxConcurrent: 5);
-    final f = l.ensure(day(0), day(20));
-    for (final c in open.values) {
-      c.complete(true);
-    }
-    await f;
-    expect(l.loadedRanges.length, 1);
-    expect(l.loadedRanges.single.start, day(0));
-    expect(l.loadedRanges.single.end, day(21));
-  });
 }

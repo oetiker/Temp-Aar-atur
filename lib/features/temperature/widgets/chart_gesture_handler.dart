@@ -11,7 +11,8 @@ import 'package:material_ui/material_ui.dart';
 ///   finger in place (a finger that stays still holds its point in time);
 ///   a pinch on a window that ends at the present keeps it there and zooms
 ///   by the change in finger distance alone,
-/// * the mouse wheel zooms.
+/// * the mouse wheel zooms, keeping the time under the cursor in place;
+///   a window that ends at the present stays there.
 ///
 /// When the last finger lifts while the window is still moving, its edges
 /// coast on at their speed of the last [_sampleWindow] and slow down, until
@@ -192,11 +193,25 @@ class ChartGestureHandler {
     }
   }
 
-  void handlePointerSignal(PointerSignalEvent event, DateTime minTime, DateTime maxTime) {
-    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+  /// [plotLeft] and [plotWidth] as for [handleScaleUpdate].
+  void handlePointerSignal(
+    PointerSignalEvent event,
+    DateTime minTime,
+    DateTime maxTime, {
+    required double plotLeft,
+    required double plotWidth,
+  }) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0 || plotWidth <= 0) return;
     stopFling();
     // One wheel notch (about 100 px) zooms by about 20 %.
-    _emit(_zoom(1.0 + event.scrollDelta.dy / 500, minTime, maxTime));
+    final span = maxTime.difference(minTime).inMicroseconds * (1.0 + event.scrollDelta.dy / 500);
+    if (isAtNow(minTime, maxTime)) {
+      _emit(_anchored(DateTime.now().microsecondsSinceEpoch, 1, span));
+      return;
+    }
+    final fraction = ((event.localPosition.dx - plotLeft) / plotWidth).clamp(0.0, 1.0);
+    final timeUs = minTime.microsecondsSinceEpoch + (fraction * maxTime.difference(minTime).inMicroseconds).round();
+    _emit(_anchored(timeUs, fraction, span));
   }
 
   void _emit((DateTime, DateTime) range) {

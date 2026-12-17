@@ -51,15 +51,4 @@ class ChartConstants {
   // Background panel styling
   static const double backgroundAlpha = 0.5;        // Chart background opacity
   static const double borderRadius = 2.0;           // Background corner radius
-  
-  // Axis styling
-  static const double axisLineWidth = 1.0;          // Axis line thickness
-  static const double tickLineLength = 4.0;         // Tick mark length
-  static const double labelOffsetX = 10.0;          // Time label offset
-  static const double labelOffsetY = -10.0;         // Temperature label offset
-  
-  // Temperature display scaling factors
-  static const double airTempCircleFactor = 2.3;
-  static const double waterTempCircleFactor = 0.6;
-  static const double batteryInfoWidthFactor = 0.3;
 }
