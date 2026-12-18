@@ -57,6 +57,15 @@ flutter:
   assets:
     - assets/background.jpg
 
+  # Real bold glyphs: without them the web version fakes bold from the regular
+  # font, which thickens the letters but keeps the narrow spacing.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware.
 
