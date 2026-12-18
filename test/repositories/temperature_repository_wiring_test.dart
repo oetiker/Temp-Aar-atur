@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:temp_aar_ature/features/temperature/services/block_loader.dart';
 import 'package:temp_aar_ature/features/temperature/services/block_store.dart';
+import 'package:temp_aar_ature/features/temperature/models/data_loading_level.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_repository_impl.dart';
 
 // The repository keeps its state in statics; every test file runs in its own
@@ -20,6 +22,8 @@ void main() {
   late MemoryBlockStore store;
   late List<Uri> requests;
   late bool previousWeekFails;
+  // While set, range= requests wait for it before they are answered.
+  Completer<void>? rangeGate;
   late TemperatureRepositoryImpl repository;
 
   String body(List<List<String>> water) =>
@@ -29,9 +33,10 @@ void main() {
   const shared = ['2026-12-13T23:59:00.0Z', '12.0']; // in both responses
   const faulty = ['2026-12-10T08:00:00.0Z', '38.52'];
 
-  http.Response answer(http.Request request) {
+  Future<http.Response> answer(http.Request request) async {
     requests.add(request.url);
     final query = request.url.query;
+    if (query.startsWith('range=')) await rangeGate?.future;
     if (query.startsWith('last=')) {
       return http.Response(
         body([
@@ -45,10 +50,8 @@ void main() {
     return http.Response(body([faulty, shared]), 200);
   }
 
-  Future<T> withServer<T>(Future<T> Function() action) => http.runWithClient(
-    action,
-    () => MockClient((request) async => answer(request)),
-  );
+  Future<T> withServer<T>(Future<T> Function() action) =>
+      http.runWithClient(action, () => MockClient(answer));
 
   Iterable<Uri> lastRequests() =>
       requests.where((u) => u.query.startsWith('last='));
@@ -60,6 +63,7 @@ void main() {
     store = MemoryBlockStore();
     requests = [];
     previousWeekFails = false;
+    rangeGate = null;
     TemperatureRepositoryImpl.resetForTesting(store: store, clock: () => now);
     repository = TemperatureRepositoryImpl();
   });
@@ -96,6 +100,37 @@ void main() {
     expect(await withServer(repository.updateLatestData), isTrue);
     expect(repository.data['waterTempFaehrweg'], isNotEmpty);
   });
+
+  test(
+    'a slow previous week holds up the result only for the bounded wait',
+    () async {
+      TemperatureRepositoryImpl.resetForTesting(
+        store: store,
+        clock: () => now,
+        previousWeekWait: const Duration(milliseconds: 50),
+      );
+      previousWeekFails = true;
+      final gate = rangeGate = Completer<void>();
+
+      final watch = Stopwatch()..start();
+      expect(await withServer(repository.updateLatestData), isTrue);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(repository.data['waterTempFaehrweg'], isNotEmpty);
+      expect(rangeRequests(), hasLength(1));
+
+      // Let the previous week finish (it fails) before the next test.
+      gate.complete();
+      final previousWeek = DataRange(
+        start: previousWeekStart,
+        end: currentWeekStart,
+      );
+      expect(
+        await withServer(() => repository.loadDataForRange(previousWeek)),
+        isFalse,
+      );
+      expect(await store.read(previousWeekIndex), isNull);
+    },
+  );
 
   test(
     'the previous week is asked again until it succeeded, then not any more',

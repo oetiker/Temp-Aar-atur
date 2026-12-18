@@ -17,6 +17,8 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   static DateTime Function() _clock = DateTime.now;
   static Duration Function(int attempt) _retryDelay =
       (attempt) => Duration(seconds: (attempt + 1) * 2);
+  // How long [updateLatestData] waits for the previous week after `last=`.
+  static Duration _previousWeekWait = const Duration(seconds: 3);
   static RawReadings _readings = RawReadings();
   // Completed weeks are kept on the device; the rest comes from the network.
   static BlockCache _cache = _newCache(createBlockStore());
@@ -36,16 +38,19 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   static BlockLoader _newLoader() =>
       BlockLoader(fetch: _cache.fetch, clock: () => _clock());
 
-  /// Resets the state shared by all instances, with a [store], [clock] and
-  /// retry delay of the test's choosing. Not used by the app.
+  /// Resets the state shared by all instances, with a [store], [clock],
+  /// retry delay and previous-week wait of the test's choosing. Not used by
+  /// the app.
   @visibleForTesting
   static void resetForTesting({
     required BlockStore store,
     required DateTime Function() clock,
     Duration retryDelay = Duration.zero,
+    Duration previousWeekWait = const Duration(seconds: 3),
   }) {
     _clock = clock;
     _retryDelay = (_) => retryDelay;
+    _previousWeekWait = previousWeekWait;
     _readings = RawReadings();
     _cache = _newCache(store);
     _blocks = _newLoader();
@@ -88,14 +93,17 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
       return true;
     }
 
-    // Until it has succeeded once, every call also makes sure the week before
-    // the current one is there. The loader de-duplicates loaded and pending
-    // blocks, so asking again is cheap. Its failure does not change the result.
-    final results = await Future.wait([
-      _fetchWithLastParameter(interval, maxRetries: maxRetries),
-      _ensurePreviousWeek(),
-    ]);
-    return results.first;
+    // Every call also asks for the week before the current one; once that
+    // week is loaded (or while it is pending) the loader makes this a no-op.
+    // Its result does not change ours. We wait for it only briefly, so the
+    // caller usually sees its data or its offline state, but slow range=
+    // retries never hold up a `last=` that has already succeeded. A late
+    // arrival is still merged and stored.
+    final previousWeek = _ensurePreviousWeek();
+    final latest =
+        await _fetchWithLastParameter(interval, maxRetries: maxRetries);
+    await previousWeek.timeout(_previousWeekWait, onTimeout: () => false);
+    return latest;
   }
 
   static Future<bool> _ensurePreviousWeek() {
