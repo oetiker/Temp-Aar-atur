@@ -3,7 +3,6 @@ import 'package:temp_aar_ature/features/temperature/models/data_loading_level.da
 
 class MockTemperatureRepository implements TemperatureRepository {
   Map<String, List<Map<String, dynamic>>> _mockData = {};
-  final List<DataRange> _loadedRanges = [];
   bool _isOffline = false;
   bool _updateResult = true;
   int _updateDataCallCount = 0;
@@ -12,11 +11,38 @@ class MockTemperatureRepository implements TemperatureRepository {
   @override
   Map<String, List<Map<String, dynamic>>> get data => _mockData;
 
-  @override
-  bool get isOffline => _isOffline;
+  // One span per revision; the log is never cut and reset() never rewinds.
+  int _revision = 0;
+  final List<DataRange> _log = [];
 
   @override
-  List<DataRange> get loadedRanges => _loadedRanges;
+  int get revision => _revision;
+
+  @override
+  List<DataRange> changesSince(int revision) {
+    if (revision >= _revision) return const [];
+    return _log.sublist(revision);
+  }
+
+  /// Bumps the revision and logs one span covering [old] and [replacement].
+  void _logChange(Map<String, List<Map<String, dynamic>>> old,
+      Map<String, List<Map<String, dynamic>>> replacement) {
+    DateTime? first;
+    DateTime? last;
+    for (final points in [...old.values, ...replacement.values]) {
+      if (points.isEmpty) continue;
+      final f = points.first['t'] as DateTime;
+      final l = points.last['t'] as DateTime;
+      if (first == null || f.isBefore(first)) first = f;
+      if (last == null || l.isAfter(last)) last = l;
+    }
+    if (first == null) return;
+    _revision++;
+    _log.add(DataRange(start: first, end: last!));
+  }
+
+  @override
+  bool get isOffline => _isOffline;
 
   @override
   Future<void> updateLatestData({int maxRetries = 3}) async {
@@ -28,11 +54,6 @@ class MockTemperatureRepository implements TemperatureRepository {
   }
 
   @override
-  Future<void> updateData({int maxRetries = 3}) async {
-    return await updateLatestData(maxRetries: maxRetries);
-  }
-
-  @override
   Future<void> loadDataForRange(DataRange range, {int maxRetries = 3}) async {
     _updateDataCallCount++;
     _lastMaxRetries = maxRetries;
@@ -41,29 +62,9 @@ class MockTemperatureRepository implements TemperatureRepository {
     }
   }
 
-  @override
-  bool hasDataForRange(DataRange range) {
-    return _updateResult;
-  }
-
-  @override
-  List<DataRange> getMissingRanges(DataRange requestedRange) {
-    return _updateResult ? [] : [requestedRange];
-  }
-
-  @override
-  void clearData() {
-    _mockData.clear();
-    _loadedRanges.clear();
-  }
-
-  @override
-  Map<String, List<Map<String, dynamic>>> getDataForRange(DataRange range) {
-    return _mockData;
-  }
-
   // Test helper methods
   void setMockData(Map<String, List<Map<String, dynamic>>> data) {
+    _logChange(_mockData, data);
     _mockData = data;
   }
 
@@ -79,6 +80,7 @@ class MockTemperatureRepository implements TemperatureRepository {
   int get lastMaxRetries => _lastMaxRetries;
 
   void reset() {
+    _logChange(_mockData, {});
     _mockData = {};
     _isOffline = false;
     _updateResult = true;

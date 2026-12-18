@@ -5,7 +5,14 @@ import '../models/data_loading_level.dart';
 abstract class TemperatureRepository {
   Map<String, List<Map<String, dynamic>>> get data;
   bool get isOffline;
-  List<DataRange> get loadedRanges;
+
+  /// Increases on every change of [data].
+  int get revision;
+
+  /// The time spans (first to last reading of each merged batch) that changed
+  /// after [revision], oldest first. Empty if nothing changed. If the log no
+  /// longer reaches back that far, one span covers all data.
+  List<DataRange> changesSince(int revision);
   
   /// Load latest data (equivalent to current API call with 'last' parameter)
   /// Throws [ApiException] if server returns error status
@@ -19,19 +26,4 @@ abstract class TemperatureRepository {
   /// Throws [DataParsingException] if response data is malformed
   /// Throws [DataNotAvailableException] if requested range is not available
   Future<void> loadDataForRange(DataRange range, {int maxRetries = 3});
-  
-  /// Backwards compatibility method - delegates to updateLatestData
-  Future<void> updateData({int maxRetries = 3});
-  
-  /// Check if data is available for a given time range
-  bool hasDataForRange(DataRange range);
-  
-  /// Get missing data ranges that need to be fetched for the requested range
-  List<DataRange> getMissingRanges(DataRange requestedRange);
-  
-  /// Clear all cached data
-  void clearData();
-  
-  /// Get data filtered to a specific time range
-  Map<String, List<Map<String, dynamic>>> getDataForRange(DataRange range);
 }

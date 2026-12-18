@@ -8,61 +8,41 @@ TemperAare is a Flutter mobile application that displays live temperature data f
 
 ## Architecture
 
-The app follows a clean architecture pattern with dependency injection, repository pattern, and progressive data loading for optimal performance with large historical datasets.
+The app uses a repository behind a thin service, loads chart data in fixed 7-day blocks, and draws its charts itself.
 
 ### Core Components
 
-#### Main App Structure
-- **main.dart**: Entry point with MaterialApp, global error boundary setup, dependency injection initialization, and main TemperAare widget with three-tab interface
-- **error_boundary.dart**: Global error handling widget that catches Flutter framework errors and provides user-friendly error UI
-- **constants.dart**: Centralized constants for magic numbers, colors, sizes, and configuration values
+#### App Structure
+- **lib/main.dart**: Entry point; wraps the app in `ErrorBoundary` and shows `HomeScreen` (three tabs)
+- **lib/core/widgets/error_boundary.dart**: Catches errors in its subtree and shows a retry UI
+- **lib/core/constants/**: `ChartConstants` (chart layout, colours, easing) and `UiConstants` (error screen)
 
-#### Data Layer (Repository Pattern)
-- **repositories/temperature_repository.dart**: Abstract interface defining data access contract
-- **repositories/temperature_repository_impl.dart**: Concrete implementation with HTTP client, progressive loading, retry logic with exponential backoff
-- **models/data_loading_level.dart**: Data structures for progressive loading including DataRange with epoch time conversion
+#### Data Layer
+- **services/temperature_repository.dart**: Interface: `data`, `isOffline`, `revision`, `changesSince`, `updateLatestData`, `loadDataForRange`
+- **services/temperature_repository_impl.dart**: HTTP client against temperaare.ch, retries with backoff; returns raw readings (no filtering); shares its data in static fields
+- **services/block_loader.dart**: Fetches aligned 7-day blocks at most once each, up to 4 in parallel, latest request first
+- **services/block_codec.dart**: Compact binary encoding of one week of readings (web-safe arithmetic, no bit shifts)
+- **services/block_store.dart**: `BlockStore` interface (encoded week by block index; never throws) plus `MemoryBlockStore`; `block_store_io.dart` (files) and `block_store_web.dart` (IndexedDB) are picked by `block_store_factory.dart`
+- **services/block_cache.dart**: Serves complete weeks from the store, otherwise fetches them; stores only fully fetched weeks, raw
+- **services/raw_readings.dart**: All raw readings received so far, with a revision counter and a log of changed time spans
+- **services/data_filter.dart**: `findHidden` rules (port of the reference script) and incremental `DataFilter` that hides implausible water/air readings at display time
+- **services/temperature_service.dart**: What the widgets call: `data` (filtered), `current(key, now)` (newest good reading; circles show "?" and "offline since" after 60 min), `isOffline`, `update`, `load`
+- **models/data_loading_level.dart**: `DataRange` (start, end, `withBuffer`)
 
-#### Service Layer (Business Logic)
-- **services/temperature_service.dart**: Business logic layer that abstracts repository complexity from UI
-- **services/service_locator.dart**: Dependency injection container using singleton pattern for managing service dependencies
-- **services/chart_data_manager.dart**: Smart data manager for charts with buffering strategies and progressive loading coordination
+#### Presentation
+- **screens/home_screen.dart**: Tabs, refresh timer, app lifecycle
+- **widgets/data_chart.dart**: The chart area: time window, gestures, loading of visible blocks
+- **widgets/chart_gesture_handler.dart**: Pan, pinch, vertical-drag and wheel zoom, inertia
+- **widgets/temperature_chart.dart** + **temperature_chart_painter.dart**: One chart drawn with a `CustomPainter`; value axis easing
+- **lib/core/utils/time_series.dart**, **size_config.dart**: Series helpers, responsive sizing
 
-#### Presentation Layer
-- **presentation/temperature_presentation_model.dart**: Presentation logic separating business concerns from UI rendering
-- **data_chart.dart**: Interactive time-series charts with progressive loading, zoom/pan gestures, lifecycle-safe setState calls
-- **linear_nice_dates.dart**: Intelligent date formatting utilities for chart axes
-- **size_config.dart**: Responsive UI sizing utilities
+### Data Flow
 
-### Data Flow & Progressive Loading
-
-1. **Initialization**: ServiceLocator sets up dependency injection, registering TemperatureRepository implementation
-2. **Initial Load**: App loads minimal recent data (last 7 days) for immediate display
-3. **Progressive Expansion**: As users navigate charts, ChartDataManager intelligently fetches additional data ranges
-4. **Smart Buffering**: System maintains loaded data ranges and pre-fetches adjacent periods for smooth navigation
-5. **API Calls**: Repository makes targeted requests using `range=$start-$end` parameter with epoch timestamps
-6. **Error Handling**: Comprehensive error boundaries catch and display user-friendly error states
-
-### Key Architectural Patterns
-
-#### Dependency Injection
-- ServiceLocator manages all service dependencies
-- Interfaces allow easy mocking for testing
-- Clean separation between production and test configurations
-
-#### Repository Pattern
-- Abstract TemperatureRepository interface
-- Concrete implementation handles HTTP, caching, and progressive loading
-- Easy to swap implementations or add caching layers
-
-#### Progressive Data Loading
-- DataRange objects manage time windows with epoch conversion
-- ChartDataManager coordinates loading based on user navigation
-- Intelligent buffering reduces API calls and improves performance
-
-#### Error Boundaries
-- Global error handling at app level
-- Component-level error recovery
-- User-friendly error messages with retry functionality
+1. **Latest data**: `update()` fetches `last=<interval>` at most every 10 s
+2. **Chart data**: `load()` asks the block loader for the visible window plus a buffer; it requests `range=$start-$end` per missing block
+3. **Cache**: the block cache answers complete weeks from device storage (files, IndexedDB on web) before any `range=` request; only fully fetched weeks are stored
+4. **Filter**: raw readings are merged into `RawReadings`; `DataFilter` hides implausible water/air readings for display and recomputes only the spans that changed
+5. **Errors**: the repository throws typed exceptions; the service turns them into `false`
 
 ## Development Commands
 
@@ -132,17 +112,14 @@ Releases follow the repo-infra v2 standard (oposs/repo-infra) with changelog fra
 ### Data Management
 - Progressive loading with intelligent range management
 - 10-second minimum refresh interval for latest data fetching
-- DataRange objects handle epoch timestamp conversion
 - Lifecycle-safe setState calls prevent memory leaks
 - HTTP responses handle both 200 (data) and 204 (no new content) status codes
 - Date/time data stored as DateTime objects, numeric values as doubles
 
 ### Testing Infrastructure
 - Tests tagged `network` call the live temperaare.ch API; CI excludes them
-- Mock repository for reliable unit testing
-- Service locator testing with dependency injection
+- `test/mocks/mock_temperature_repository.dart` stands in for the repository
 - Widget tests covering UI flows and accessibility
-- Separate mocks for different testing scenarios
 
 ### Code Quality
 - Flutter analyze passes with no issues

@@ -168,7 +168,13 @@ class _DataChartState extends State<DataChart> with SingleTickerProviderStateMix
           onPointerMove: _onPointerEvent,
           onPointerUp: _onPointerEvent,
           onPointerCancel: _onPointerEvent,
-          onPointerSignal: (event) => _gestureHandler.handlePointerSignal(event, _minTime, _maxTime),
+          onPointerSignal: (event) => _gestureHandler.handlePointerSignal(
+            event,
+            _minTime,
+            _maxTime,
+            plotLeft: plotLeft,
+            plotWidth: plotWidth,
+          ),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onScaleStart: _gestureHandler.handleScaleStart,

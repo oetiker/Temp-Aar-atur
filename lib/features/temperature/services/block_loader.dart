@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import '../models/data_loading_level.dart';
-
 /// Fetches the readings for [start]..[end] and reports success.
 typedef BlockFetcher = Future<bool> Function(DateTime start, DateTime end);
 
@@ -35,16 +33,32 @@ class BlockLoader {
   int _inFlight = 0;
   int _focus = 0;
 
-  int _blockOf(DateTime t) =>
-      (t.toUtc().difference(_origin).inMicroseconds / blockSize.inMicroseconds).floor();
+  static const Duration _defaultBlockSize = Duration(days: 7);
 
-  DateTime _blockStart(int i) => _origin.add(blockSize * i);
+  /// Index of the default 7-day block containing [t].
+  static int blockIndexOf(DateTime t) => _indexOf(t, _defaultBlockSize);
+
+  /// Start (Monday 00:00 UTC) of the default 7-day block [index].
+  static DateTime blockStartOf(int index) => _startOf(index, _defaultBlockSize);
+
+  static int _indexOf(DateTime t, Duration size) =>
+      (t.toUtc().difference(_origin).inMicroseconds / size.inMicroseconds)
+          .floor();
+
+  static DateTime _startOf(int index, Duration size) =>
+      _origin.add(size * index);
+
+  int _blockOf(DateTime t) => _indexOf(t, blockSize);
+
+  DateTime _blockStart(int i) => _startOf(i, blockSize);
 
   /// Block indices covering [start]..[end], without blocks in the future.
   Iterable<int> _blocks(DateTime start, DateTime end) sync* {
     final now = _clock();
     // The end is exclusive: a range ending on a block boundary needs no next block.
-    final last = _blockOf((end.isAfter(now) ? now : end).subtract(const Duration(microseconds: 1)));
+    final last = _blockOf(
+      (end.isAfter(now) ? now : end).subtract(const Duration(microseconds: 1)),
+    );
     for (var i = _blockOf(start); i <= last; i++) {
       yield i;
     }
@@ -98,39 +112,6 @@ class BlockLoader {
   }
 
   /// Whether every block covering [start]..[end] (up to now) is loaded.
-  bool hasData(DateTime start, DateTime end) => _blocks(start, end).every(_loaded.contains);
-
-  /// The parts of [start]..[end] (up to now) that are not loaded yet.
-  List<DataRange> missing(DateTime start, DateTime end) =>
-      _merge(_blocks(start, end).where((i) => !_loaded.contains(i)));
-
-  /// The loaded data, as merged ranges.
-  List<DataRange> get loadedRanges => _merge(_loaded.toList()..sort());
-
-  List<DataRange> _merge(Iterable<int> blocks) {
-    final result = <DataRange>[];
-    int? runStart;
-    int? prev;
-    void close() {
-      if (runStart != null) {
-        result.add(DataRange(start: _blockStart(runStart), end: _blockStart(prev! + 1)));
-      }
-    }
-
-    for (final i in blocks) {
-      if (prev == null || i != prev + 1) {
-        close();
-        runStart = i;
-      }
-      prev = i;
-    }
-    close();
-    return result;
-  }
-
-  /// Forgets everything that was loaded. Requests in flight still complete.
-  void clear() {
-    _loaded.clear();
-    _queue.clear();
-  }
+  bool hasData(DateTime start, DateTime end) =>
+      _blocks(start, end).every(_loaded.contains);
 }

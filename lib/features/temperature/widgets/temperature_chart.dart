@@ -6,7 +6,7 @@ import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 import 'package:time_axis_ticks/time_axis_ticks.dart';
 
-import '../../../core/constants/constants.dart';
+import '../../../core/constants/chart_constants.dart';
 import '../../../core/utils/size_config.dart';
 import '../../../core/utils/time_series.dart';
 import '../../../l10n/app_localizations.dart';
@@ -70,7 +70,7 @@ class TemperatureChart extends StatefulWidget {
 }
 
 class _TemperatureChartState extends State<TemperatureChart> with SingleTickerProviderStateMixin {
-  static const _labelTextStyle = TextStyle(color: Colors.white, fontSize: AppConstants.chartLabelSize);
+  static const _labelTextStyle = TextStyle(color: Colors.white, fontSize: ChartConstants.labelSize);
 
   late DateTime _minTime;
   late DateTime _maxTime;

@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'dart:developer' as developer;
-import 'dart:ui' show PlatformDispatcher;
 import '../constants/ui_constants.dart';
 
 class ErrorBoundary extends StatefulWidget {
@@ -130,28 +129,5 @@ class ErrorBoundaryState extends State<ErrorBoundary> {
         ),
       ),
     );
-  }
-}
-
-class AppErrorBoundary {
-  static void setupGlobalErrorHandling() {
-    // Handle Flutter framework errors
-    FlutterError.onError = (FlutterErrorDetails details) {
-      developer.log(
-        'Flutter Error',
-        error: details.exception,
-        stackTrace: details.stack,
-      );
-    };
-    
-    // Handle errors outside of Flutter framework
-    PlatformDispatcher.instance.onError = (error, stack) {
-      developer.log(
-        'Platform Error',
-        error: error,
-        stackTrace: stack,
-      );
-      return true;
-    };
   }
 }
