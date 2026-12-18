@@ -43,7 +43,9 @@ device and on the server, is never changed by the filter.
 
 - The filter must never hide normal river data. Over the full history
   (427,291 readings, Dec 2021 – Dec 2026) the rules below hide the two known
-  bad episodes and only 3 isolated readings elsewhere. A rule set that hides
+  bad episodes and, elsewhere, only 3 isolated readings (rules 1–3) and 6
+  single air readings (rule 4; its seventh lies inside the 2026-12-14
+  episode), see "Expected effect". A rule set that hides
   ordinary days (calm or foggy days, when air and water are close) is a
   failure even if it catches more bad data.
 - A failed or partial fetch must never end up in the cache as if it were the

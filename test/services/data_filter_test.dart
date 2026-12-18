@@ -191,7 +191,7 @@ void main() {
     },
   );
 
-  test('air spike: a single reading 4.1 above both neighbours is hidden, 4.0 is kept', () {
+  test('air spike: a single reading 4.5 above both neighbours is hidden, 4.0 is kept', () {
     // 14.5 - 10.0 and 14.0 - 10.0 are exact in binary floating point (4.5
     // and 4.0), so the kept 14.0 tests the strict > 4.0 right at the limit
     // without rounding noise; with decimal fractions the difference may
