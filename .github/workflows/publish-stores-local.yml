@@ -65,7 +65,7 @@ jobs:
 
   appstore:
     name: App Store
-    runs-on: macos-latest
+    runs-on: xcode-27
     # Uploading and waiting for Apple to process the build takes long.
     timeout-minutes: 90
     steps:
