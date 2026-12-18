@@ -214,8 +214,8 @@ abstract class AppLocalizations {
   /// Accessibility announcement for temperature updates
   ///
   /// In en, this message translates to:
-  /// **'Temperature update: Water temperature {waterTemp} degrees Celsius, Air temperature {airTemp} degrees Celsius'**
-  String temperatureUpdate(String waterTemp, String airTemp);
+  /// **'Temperature update: {water}, {air}'**
+  String temperatureUpdate(String water, String air);
 
   /// Accessibility label for temperature charts
   ///
@@ -252,6 +252,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'offline since {time}'**
   String offlineSince(String time);
+
+  /// Spoken label for a current reading
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, water{Water temperature} other{Air temperature}} {value} degrees Celsius'**
+  String temperatureReading(String kind, String value);
+
+  /// Spoken label when there has never been a reading
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, water{Water temperature} other{Air temperature}} unknown'**
+  String temperatureUnknown(String kind);
+
+  /// Spoken label when there is no current reading; time is when the last good reading was taken
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, water{Water temperature} other{Air temperature}} unknown, offline since {time}'**
+  String temperatureOffline(String kind, String time);
 }
 
 class _AppLocalizationsDelegate

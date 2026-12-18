@@ -37,6 +37,10 @@ Map<String, List<Map<String, dynamic>>> _readingsAt(DateTime t) => {
   ],
 };
 
+/// The circles' label starts with [text]; the circle's own texts follow.
+Finder _spoken(String text) =>
+    find.bySemanticsLabel(RegExp('^${RegExp.escape(text)}'));
+
 void main() {
   testWidgets('a current water reading shows its value', (tester) async {
     await _pumpCards(
@@ -46,6 +50,13 @@ void main() {
     expect(find.text('8.3\u200a°C'), findsOneWidget);
     expect(find.text('12.5\u200a°C'), findsOneWidget);
     expect(find.textContaining('offline since'), findsNothing);
+    expect(
+      _spoken(
+        'Temperature update: Water temperature 8.3 degrees Celsius, '
+        'Air temperature 12.5 degrees Celsius',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('water older than 60 minutes shows ? and offline since', (
@@ -77,6 +88,14 @@ void main() {
       find.text('offline since ${DateFormat('d.M. H:mm').format(lastGood)}'),
       findsWidgets,
     );
+    final time = DateFormat('d.M. H:mm').format(lastGood);
+    expect(
+      _spoken(
+        'Temperature update: Water temperature unknown, offline since $time, '
+        'Air temperature unknown, offline since $time',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('no readings at all shows ? without offline since', (
@@ -85,5 +104,11 @@ void main() {
     await _pumpCards(tester, {});
     expect(find.text('?\u200a°C'), findsNWidgets(2));
     expect(find.textContaining('offline since'), findsNothing);
+    expect(
+      _spoken(
+        'Temperature update: Water temperature unknown, Air temperature unknown',
+      ),
+      findsOneWidget,
+    );
   });
 }

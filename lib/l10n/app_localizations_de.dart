@@ -70,8 +70,8 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String temperatureUpdate(String waterTemp, String airTemp) {
-    return 'Temperaturaktualisierung: Wassertemperatur $waterTemp Grad Celsius, Lufttemperatur $airTemp Grad Celsius';
+  String temperatureUpdate(String water, String air) {
+    return 'Temperaturaktualisierung: $water, $air';
   }
 
   @override
@@ -97,5 +97,32 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String offlineSince(String time) {
     return 'offline seit $time';
+  }
+
+  @override
+  String temperatureReading(String kind, String value) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'water': 'Wassertemperatur',
+      'other': 'Lufttemperatur',
+    });
+    return '$_temp0 $value Grad Celsius';
+  }
+
+  @override
+  String temperatureUnknown(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'water': 'Wassertemperatur',
+      'other': 'Lufttemperatur',
+    });
+    return '$_temp0 unbekannt';
+  }
+
+  @override
+  String temperatureOffline(String kind, String time) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'water': 'Wassertemperatur',
+      'other': 'Lufttemperatur',
+    });
+    return '$_temp0 unbekannt, offline seit $time';
   }
 }

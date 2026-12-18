@@ -81,12 +81,14 @@ class TemperatureCardsWidget extends StatelessWidget {
       l10n,
       temperatureService,
       TemperatureService.waterKey,
+      'water',
       now,
     );
     final air = _reading(
       l10n,
       temperatureService,
       TemperatureService.airKey,
+      'air',
       now,
     );
     final baseSize = min(SizeConfig.screenWidth, SizeConfig.screenHeight);
@@ -147,26 +149,38 @@ class TemperatureCardsWidget extends StatelessWidget {
 
   /// What a circle shows for [key]: the value ('?' when there is no current
   /// reading), the "offline since" note if an older reading exists, and the
-  /// text for the accessibility label.
+  /// phrase for the accessibility label. [kind] is `water` or `air`.
   ({String value, String? note, String spoken}) _reading(
     AppLocalizations l10n,
     TemperatureService service,
     String key,
+    String kind,
     DateTime now,
   ) {
     final current = service.current(key, now);
     final value = current.value?.toStringAsFixed(1);
-    if (value != null) return (value: value, note: null, spoken: value);
+    if (value != null) {
+      return (
+        value: value,
+        note: null,
+        spoken: l10n.temperatureReading(kind, value),
+      );
+    }
     final lastGood = current.lastGood?.toLocal();
-    if (lastGood == null) return (value: '?', note: null, spoken: '?');
+    if (lastGood == null) {
+      return (value: '?', note: null, spoken: l10n.temperatureUnknown(kind));
+    }
     final local = now.toLocal();
     final today =
         lastGood.year == local.year &&
         lastGood.month == local.month &&
         lastGood.day == local.day;
     final time = intl.DateFormat(today ? 'H:mm' : 'd.M. H:mm').format(lastGood);
-    final note = l10n.offlineSince(time);
-    return (value: '?', note: note, spoken: '? ($note)');
+    return (
+      value: '?',
+      note: l10n.offlineSince(time),
+      spoken: l10n.temperatureOffline(kind, time),
+    );
   }
 
   Widget _buildLoadingState(BuildContext context) {
