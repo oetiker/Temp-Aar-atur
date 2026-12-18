@@ -1,6 +1,0 @@
-- Past readings are kept on the device, so the history loads much faster.
-  - de: Vergangene Messwerte bleiben auf dem Gerät, der Verlauf lädt viel schneller.
-  - fr: Les mesures passées restent sur l'appareil, l'historique se charge bien plus vite.
-- Implausible readings are hidden; without a current reading the temperature shows "offline since".
-  - de: Unplausible Messwerte werden ausgeblendet; ohne aktuellen Wert zeigt die Temperatur «offline seit».
-  - fr: Les mesures invraisemblables sont masquées ; sans mesure actuelle, « hors ligne depuis » s'affiche.

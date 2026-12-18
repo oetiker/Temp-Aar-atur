@@ -1,3 +1,0 @@
-- Chart: the mouse wheel zooms around the pointer.
-  - de: Diagramm: Das Mausrad zoomt um den Mauszeiger.
-  - fr: Graphique : la molette zoome autour du pointeur.
