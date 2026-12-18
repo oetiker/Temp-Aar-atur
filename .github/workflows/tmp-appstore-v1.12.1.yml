@@ -1,0 +1,57 @@
+# One-off: the App Store step of the v1.12.1 publish run was cancelled
+# (no macos-latest runner). This uploads the already built package from the
+# draft release, then finalizes that release. Delete the branch afterwards.
+name: Temporary App Store upload v1.12.1
+
+on:
+  push:
+    branches: [tmp/appstore-v1.12.1]
+
+permissions:
+  contents: write
+
+jobs:
+  appstore:
+    name: App Store
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 242151bb11ea4fb73b23ed0de346eb4f5c472c50
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+
+      - name: Fetch the package and the notes from the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: '488041714'
+        run: tool/release/fetch-release-assets.sh "$RELEASE_ID" assets 'temperaare-*.ipa' 'whatsnew-*.txt'
+
+      - name: Submit to App Store review
+        env:
+          TAG: v1.12.1
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.ASC_ISSUER }}
+        run: |
+          version=${TAG#v}
+          IPA="$PWD/assets/temperaare-$version.ipa" \
+          VERSION="$version" \
+          NOTES_DIR="$PWD/assets" \
+            bundle exec fastlane ios publish
+
+  finalize:
+    needs: [appstore]
+    uses: oposs/repo-infra/.github/workflows/ri-publish-finalize.yml@v2
+    permissions:
+      contents: write
+      actions: write
+    with:
+      release_id: '488041714'
+      tag: v1.12.1
+      head: 242151bb11ea4fb73b23ed0de346eb4f5c472c50
+      expected: '[]'
