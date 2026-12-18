@@ -18,7 +18,7 @@ The app uses a repository behind a thin service, loads chart data in fixed 7-day
 - **lib/core/constants/**: `ChartConstants` (chart layout, colours, easing) and `UiConstants` (error screen)
 
 #### Data Layer
-- **services/temperature_repository.dart**: Interface: `data`, `isOffline`, `updateLatestData`, `loadDataForRange`
+- **services/temperature_repository.dart**: Interface: `data`, `isOffline`, `revision`, `changesSince`, `updateLatestData`, `loadDataForRange`
 - **services/temperature_repository_impl.dart**: HTTP client against temperaare.ch, retries with backoff; returns raw readings (no filtering); shares its data in static fields
 - **services/block_loader.dart**: Fetches aligned 7-day blocks at most once each, up to 4 in parallel, latest request first
 - **services/block_codec.dart**: Compact binary encoding of one week of readings (web-safe arithmetic, no bit shifts)
