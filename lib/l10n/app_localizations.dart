@@ -246,6 +246,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wk {week}'**
   String chartCalendarWeek(int week);
+
+  /// Note under a temperature when there is no current reading; time is when the last good reading was taken
+  ///
+  /// In en, this message translates to:
+  /// **'offline since {time}'**
+  String offlineSince(String time);
 }
 
 class _AppLocalizationsDelegate

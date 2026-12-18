@@ -93,4 +93,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String chartCalendarWeek(int week) {
     return 'KW $week';
   }
+
+  @override
+  String offlineSince(String time) {
+    return 'offline seit $time';
+  }
 }

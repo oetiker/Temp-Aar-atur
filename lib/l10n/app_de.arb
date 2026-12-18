@@ -24,5 +24,6 @@
   "noDataForPeriod": "Keine Daten für den gewählten Zeitraum",
   "aboutApp": "Über TemperAare",
   "aboutText": "Die Temperatur der Aare in Olten ist natürlich nicht massiv anders als in Solothurn oder Aarau, aber trotzdem habe ich mich immer daran gestört, dass der Bund in Olten keine [Hydrodaten-Messtation](https://www.hydrodaten.admin.ch/) an der Aare betreibt, sondern nur an der Dünnern.\n\nIch habe daher am Ufer der Aare eine eigene kleine Messstation installiert: einen [Dragino SN50v3-LS](https://docs.dragino.com/docs/LoRaWAN-End-Node/io-controllers-sensor-nodes/sn50v3-lbsn50v3-ls/) LoRaWAN-Sensorknoten mit zwei Temperatursensoren. Der eine Sensor misst die Umgebungstemperatur, der andere liegt ca. 40 cm unter der Wasseroberfläche.\n\nDer Sensorknoten wird von einem kleinen Solarpanel und einer 3000 mAh-Li-Ion-Batterie versorgt und kommt so ohne Batteriewechsel aus. Er misst alle paar Minuten die Temperaturen und sendet die Resultate via LoRaWAN an den Server. Die [App](https://github.com/oetiker/Temp-Aar-atur) bezieht ihre Daten direkt vom Server und bereitet sie lokal für die Darstellung auf.\n\nViel Spass beim Aareschwimmen!\n\n[Tobias Oetiker](mailto:tobi@oetiker.ch?subject=TemperAare)",
-  "chartCalendarWeek": "KW {week}"
+  "chartCalendarWeek": "KW {week}",
+  "offlineSince": "offline seit {time}"
 }

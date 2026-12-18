@@ -122,5 +122,14 @@
         "type": "int"
       }
     }
+  },
+  "offlineSince": "offline since {time}",
+  "@offlineSince": {
+    "description": "Note under a temperature when there is no current reading; time is when the last good reading was taken",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }
