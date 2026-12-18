@@ -46,7 +46,9 @@ class HiddenSets {
 }
 
 /// Applies the filter rules to whole series. Rows are `{'t': DateTime,
-/// 'v': double}` as the repository stores them, sorted by time.
+/// 'v': double}` as the repository stores them. Both [water] and [air] must
+/// be sorted by time with no two rows at the same time; the rules compare
+/// neighbours and the result is keyed by time.
 HiddenSets findHidden(
   List<Map<String, dynamic>> water,
   List<Map<String, dynamic>> air,

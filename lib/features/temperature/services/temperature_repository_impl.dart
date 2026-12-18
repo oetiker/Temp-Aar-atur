@@ -125,6 +125,9 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
     for (int attempt = 0; attempt < maxRetries; attempt++) {
       try {
         debugPrint('[TemperatureRepositoryImpl] Fetching latest data (interval: $intervalSeconds s, attempt: $attempt)');
+        // The series list must match the range= URL below: cached weeks hold
+        // what that URL asks for, and changing it requires bumping `_version`
+        // in block_codec.dart.
         final response = await http.get(
           Uri.parse(
               'https://temperaare.ch/REST/v1/fetch/waterTempFaehrweg,airTempFaehrweg,batFaehrweg?last=${intervalSeconds}s'),
@@ -191,6 +194,8 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
     for (int attempt = 0; attempt < maxRetries; attempt++) {
       try {
         debugPrint('[TemperatureRepositoryImpl] Fetching data for range $startEpoch-$endEpoch (attempt: $attempt)');
+        // Cached weeks hold the series this URL asks for: changing the list
+        // requires bumping `_version` in block_codec.dart.
         final response = await http.get(
           Uri.parse(
               'https://temperaare.ch/REST/v1/fetch/waterTempFaehrweg,airTempFaehrweg,batFaehrweg?range=$startEpoch-$endEpoch'),
