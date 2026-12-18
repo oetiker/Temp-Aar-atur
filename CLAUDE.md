@@ -18,10 +18,15 @@ The app uses a repository behind a thin service, loads chart data in fixed 7-day
 - **lib/core/constants/**: `ChartConstants` (chart layout, colours, easing) and `UiConstants` (error screen)
 
 #### Data Layer
-- **services/temperature_repository.dart**: Interface: `data`, `isOffline`, `updateLatestData`, `loadDataForRange`
-- **services/temperature_repository_impl.dart**: HTTP client against temperaare.ch, retries with backoff, plausibility filter; shares its data in static fields
+- **services/temperature_repository.dart**: Interface: `data`, `isOffline`, `revision`, `changesSince`, `updateLatestData`, `loadDataForRange`
+- **services/temperature_repository_impl.dart**: HTTP client against temperaare.ch, retries with backoff; returns raw readings (no filtering); shares its data in static fields
 - **services/block_loader.dart**: Fetches aligned 7-day blocks at most once each, up to 4 in parallel, latest request first
-- **services/temperature_service.dart**: What the widgets call: `data`, `isOffline`, `update`, `load`
+- **services/block_codec.dart**: Compact binary encoding of one week of readings (web-safe arithmetic, no bit shifts)
+- **services/block_store.dart**: `BlockStore` interface (encoded week by block index; never throws) plus `MemoryBlockStore`; `block_store_io.dart` (files) and `block_store_web.dart` (IndexedDB) are picked by `block_store_factory.dart`
+- **services/block_cache.dart**: Serves complete weeks from the store, otherwise fetches them; stores only fully fetched weeks, raw
+- **services/raw_readings.dart**: All raw readings received so far, with a revision counter and a log of changed time spans
+- **services/data_filter.dart**: `findHidden` rules (port of the reference script) and incremental `DataFilter` that hides implausible water/air readings at display time
+- **services/temperature_service.dart**: What the widgets call: `data` (filtered), `current(key, now)` (newest good reading; circles show "?" and "offline since" after 60 min), `isOffline`, `update`, `load`
 - **models/data_loading_level.dart**: `DataRange` (start, end, `withBuffer`)
 
 #### Presentation
@@ -35,7 +40,9 @@ The app uses a repository behind a thin service, loads chart data in fixed 7-day
 
 1. **Latest data**: `update()` fetches `last=<interval>` at most every 10 s
 2. **Chart data**: `load()` asks the block loader for the visible window plus a buffer; it requests `range=$start-$end` per missing block
-3. **Errors**: the repository throws typed exceptions; the service turns them into `false`
+3. **Cache**: the block cache answers complete weeks from device storage (files, IndexedDB on web) before any `range=` request; only fully fetched weeks are stored
+4. **Filter**: raw readings are merged into `RawReadings`; `DataFilter` hides implausible water/air readings for display and recomputes only the spans that changed
+5. **Errors**: the repository throws typed exceptions; the service turns them into `false`
 
 ## Development Commands
 

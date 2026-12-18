@@ -81,15 +81,17 @@
       }
     }
   },
-  "temperatureUpdate": "Temperature update: Water temperature {waterTemp} degrees Celsius, Air temperature {airTemp} degrees Celsius",
+  "temperatureUpdate": "Temperature update: {water}, {air}",
   "@temperatureUpdate": {
     "description": "Accessibility announcement for temperature updates",
     "placeholders": {
-      "waterTemp": {
-        "type": "String"
+      "water": {
+        "type": "String",
+        "description": "temperatureReading, temperatureUnknown or temperatureOffline for the water"
       },
-      "airTemp": {
-        "type": "String"
+      "air": {
+        "type": "String",
+        "description": "The same for the air"
       }
     }
   },
@@ -120,6 +122,51 @@
     "placeholders": {
       "week": {
         "type": "int"
+      }
+    }
+  },
+  "offlineSince": "offline since {time}",
+  "@offlineSince": {
+    "description": "Note under a temperature when there is no current reading; time is when the last good reading was taken",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "temperatureReading": "{kind, select, water{Water temperature} other{Air temperature}} {value} degrees Celsius",
+  "@temperatureReading": {
+    "description": "Spoken label for a current reading",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "description": "water or air"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "temperatureUnknown": "{kind, select, water{Water temperature} other{Air temperature}} unknown",
+  "@temperatureUnknown": {
+    "description": "Spoken label when there has never been a reading",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "description": "water or air"
+      }
+    }
+  },
+  "temperatureOffline": "{kind, select, water{Water temperature} other{Air temperature}} unknown, offline since {time}",
+  "@temperatureOffline": {
+    "description": "Spoken label when there is no current reading; time is when the last good reading was taken",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "description": "water or air"
+      },
+      "time": {
+        "type": "String"
       }
     }
   }

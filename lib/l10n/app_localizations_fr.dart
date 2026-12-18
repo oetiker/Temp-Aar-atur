@@ -69,8 +69,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String temperatureUpdate(String waterTemp, String airTemp) {
-    return 'Mise à jour de température: Température de l\'eau $waterTemp degrés Celsius, Température de l\'air $airTemp degrés Celsius';
+  String temperatureUpdate(String water, String air) {
+    return 'Mise à jour de température: $water, $air';
   }
 
   @override
@@ -92,5 +92,37 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String chartCalendarWeek(int week) {
     return 'S$week';
+  }
+
+  @override
+  String offlineSince(String time) {
+    return 'hors ligne depuis $time';
+  }
+
+  @override
+  String temperatureReading(String kind, String value) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'water': 'Température de l\'eau',
+      'other': 'Température de l\'air',
+    });
+    return '$_temp0 $value degrés Celsius';
+  }
+
+  @override
+  String temperatureUnknown(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'water': 'Température de l\'eau',
+      'other': 'Température de l\'air',
+    });
+    return '$_temp0 inconnue';
+  }
+
+  @override
+  String temperatureOffline(String kind, String time) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'water': 'Température de l\'eau',
+      'other': 'Température de l\'air',
+    });
+    return '$_temp0 inconnue, hors ligne depuis $time';
   }
 }

@@ -5,6 +5,14 @@ import '../models/data_loading_level.dart';
 abstract class TemperatureRepository {
   Map<String, List<Map<String, dynamic>>> get data;
   bool get isOffline;
+
+  /// Increases on every change of [data].
+  int get revision;
+
+  /// The time spans (first to last reading of each merged batch) that changed
+  /// after [revision], oldest first. Empty if nothing changed. If the log no
+  /// longer reaches back that far, one span covers all data.
+  List<DataRange> changesSince(int revision);
   
   /// Load latest data (equivalent to current API call with 'last' parameter)
   /// Throws [ApiException] if server returns error status
