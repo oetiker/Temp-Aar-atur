@@ -18,7 +18,8 @@ const _dbVersion = 1;
 /// Every future completes on success, error and abort. If IndexedDB is
 /// missing or blocked, reads give null and writes are dropped; the next call
 /// tries to open the database again. An open that never answers is given up
-/// after [openTimeout]; the store then stays unavailable for the session.
+/// after [openTimeout]; the store then stays unavailable for the session. The
+/// same holds for deleting a database that lacks the store.
 class WebBlockStore implements BlockStore {
   /// [indexedDb], [version] and [openTimeout] exist for tests only.
   WebBlockStore({
@@ -55,7 +56,7 @@ class WebBlockStore implements BlockStore {
   Future<web.IDBDatabase?> _openChecked() async {
     var result = await _openOnce();
     if (result.missingStore) {
-      await _deleteDatabase();
+      if (!await _deleteDatabase()) return null;
       result = await _openOnce();
       if (result.missingStore) return null;
     }
@@ -116,14 +117,24 @@ class WebBlockStore implements BlockStore {
     return completer.future;
   }
 
-  Future<void> _deleteDatabase() {
-    final completer = Completer<void>();
+  /// Deletes the database; false if the delete got no answer within
+  /// [openTimeout], which leaves the store unavailable for the session.
+  Future<bool> _deleteDatabase() {
+    final completer = Completer<bool>();
+    Timer? timer;
     void done([web.Event? _]) {
-      if (!completer.isCompleted) completer.complete();
+      timer?.cancel();
+      if (!completer.isCompleted) completer.complete(true);
     }
 
     try {
       final request = _indexedDb().deleteDatabase(_dbName);
+      timer = Timer(_openTimeout, () {
+        if (completer.isCompleted) return;
+        debugPrint('WebBlockStore: delete got no answer within $_openTimeout');
+        _unavailable = true;
+        completer.complete(false);
+      });
       request.onsuccess = done.toJS;
       request.onerror = done.toJS;
       request.onblocked = done.toJS;

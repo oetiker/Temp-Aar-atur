@@ -58,6 +58,22 @@ Future<web.IDBDatabase> _rawOpen(int version, {required bool withStore}) {
   return (factory: object as web.IDBFactory, opens: () => opens);
 }
 
+/// An IDBFactory that opens the real database but whose deleteDatabase()
+/// returns a request that never fires an event.
+({web.IDBFactory factory, int Function() opens}) _silentDeleteFactory() {
+  var opens = 0;
+  final object = JSObject();
+  object.setProperty(
+    'open'.toJS,
+    ((JSString name, JSNumber version) {
+      opens++;
+      return web.window.indexedDB.open(name.toDart, version.toDartInt);
+    }).toJS,
+  );
+  object.setProperty('deleteDatabase'.toJS, ((JSAny? name) => JSObject()).toJS);
+  return (factory: object as web.IDBFactory, opens: () => opens);
+}
+
 /// Typed to return a JS value so it can back a JS function.
 JSAny? _throwBoom() => throw StateError('boom');
 
@@ -160,6 +176,22 @@ void main() {
       'an open that never answers times out once, then stays null',
       () async {
         final silent = _silentFactory();
+        final store = WebBlockStore(
+          indexedDb: () => silent.factory,
+          openTimeout: const Duration(milliseconds: 50),
+        );
+        expect(await store.read(1), isNull);
+        await store.write(1, Uint8List.fromList([1]));
+        expect(await store.read(1), isNull);
+        expect(silent.opens(), 1);
+      },
+    );
+
+    test(
+      'a delete that never answers times out, then the store stays null',
+      () async {
+        (await _rawOpen(1, withStore: false)).close();
+        final silent = _silentDeleteFactory();
         final store = WebBlockStore(
           indexedDb: () => silent.factory,
           openTimeout: const Duration(milliseconds: 50),
