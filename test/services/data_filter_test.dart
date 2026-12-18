@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:temp_aar_ature/features/temperature/models/data_loading_level.dart';
 import 'package:temp_aar_ature/features/temperature/services/data_filter.dart';
 
 /// A fixture from test/fixtures/filter, made by tool/filter_fixtures.py.
@@ -193,5 +195,97 @@ void main() {
     final h = findHidden(const [], const []);
     expect(h.water, isEmpty);
     expect(h.air, isEmpty);
+  });
+
+  group('DataFilter', () {
+    // Merges [rows] into [into], keeping it sorted with unique times.
+    void merge(
+      List<Map<String, dynamic>> into,
+      List<Map<String, dynamic>> rows,
+    ) {
+      final byTime = {
+        for (final r in into) (r['t'] as DateTime).microsecondsSinceEpoch: r,
+        for (final r in rows) (r['t'] as DateTime).microsecondsSinceEpoch: r,
+      };
+      final keys = byTime.keys.toList()..sort();
+      into
+        ..clear()
+        ..addAll([for (final k in keys) byTime[k]!]);
+    }
+
+    for (final name in ['battery-2025', 'indoors-2026']) {
+      test('feeding $name in random 6 h pieces gives the same result as one '
+          'pass', () {
+        final f = _loadFixture(name);
+        final first = f.water.first['t'] as DateTime;
+        final last = f.water.last['t'] as DateTime;
+        final pieces = <int>[];
+        for (
+          var t = first;
+          !t.isAfter(last);
+          t = t.add(const Duration(hours: 6))
+        ) {
+          pieces.add(pieces.length);
+        }
+        pieces.shuffle(Random(42));
+
+        bool inPiece(Map<String, dynamic> r, int k) {
+          final t = r['t'] as DateTime;
+          final start = first.add(Duration(hours: 6 * k));
+          return !t.isBefore(start) &&
+              t.isBefore(start.add(const Duration(hours: 6)));
+        }
+
+        final water = <Map<String, dynamic>>[];
+        final air = <Map<String, dynamic>>[];
+        final filter = DataFilter();
+        for (final k in pieces) {
+          final w = f.water.where((r) => inPiece(r, k)).toList();
+          final a = f.air.where((r) => inPiece(r, k)).toList();
+          merge(water, w);
+          merge(air, a);
+          final start = first.add(Duration(hours: 6 * k));
+          filter.update(water, air, [
+            DataRange(start: start, end: start.add(const Duration(hours: 6))),
+          ]);
+        }
+        final expected = findHidden(f.water, f.air);
+        expect(filter.hidden.water, expected.water);
+        expect(filter.hidden.air, expected.air);
+        expect(filter.hidden.water, f.hiddenWater);
+      });
+    }
+
+    test('appending readings one by one gives the same result as one pass', () {
+      final f = _loadFixture('battery-2025');
+      final water = <Map<String, dynamic>>[];
+      final air = <Map<String, dynamic>>[];
+      final filter = DataFilter();
+      // The first 600 readings are enough to cross hidden stretches.
+      final n = min(600, f.water.length);
+      for (var i = 0; i < n; i++) {
+        final w = f.water[i];
+        water.add(w);
+        final t = w['t'] as DateTime;
+        air.addAll(f.air.where((r) => r['t'] == t));
+        filter.update(water, air, [DataRange(start: t, end: t)]);
+      }
+      final expected = findHidden(water, air);
+      expect(filter.hidden.water, expected.water);
+      expect(filter.hidden.air, expected.air);
+    });
+
+    test('one update with the whole span equals findHidden', () {
+      final f = _loadFixture('indoors-2026');
+      final filter = DataFilter();
+      filter.update(f.water, f.air, [
+        DataRange(
+          start: f.water.first['t'] as DateTime,
+          end: f.water.last['t'] as DateTime,
+        ),
+      ]);
+      expect(filter.hidden.water, f.hiddenWater);
+      expect(filter.hidden.air, f.hiddenAir);
+    });
   });
 }

@@ -5,6 +5,8 @@
 /// input it must hide exactly the same readings.
 library;
 
+import '../models/data_loading_level.dart';
+
 /// Thresholds of the filter rules.
 class DataFilterRules {
   DataFilterRules._();
@@ -109,6 +111,101 @@ HiddenSets findHidden(
   }
 
   return HiddenSets(hiddenWater, hiddenAir);
+}
+
+/// Keeps a [HiddenSets] up to date as readings arrive, re-judging only the
+/// stretches around the spans that changed.
+class DataFilter {
+  /// Rule 3 reaches 1 h from a reading to a window centre, whose window
+  /// reaches 1 h further, so a change can alter readings up to 2 h away.
+  static const Duration _reach = Duration(hours: 2);
+
+  /// Judging a reading takes the readings up to 2 h either side of it (a
+  /// centre 1 h away, and its window 1 h further), so the readings up to
+  /// [_reach] from the change need 2 h more of context. The brief said 3 h,
+  /// which cuts the windows short at the edge of the reach.
+  static const Duration _context = Duration(hours: 4);
+
+  final Set<int> _water = {};
+  final Set<int> _air = {};
+
+  HiddenSets get hidden => HiddenSets(_water, _air);
+
+  /// Re-judges the readings around each of the [changed] spans. [water] and
+  /// [air] are the full series, sorted by time, already holding the new
+  /// readings.
+  void update(
+    List<Map<String, dynamic>> water,
+    List<Map<String, dynamic>> air,
+    List<DataRange> changed,
+  ) {
+    for (final span in _merge(changed)) {
+      final reachLo = span.start.subtract(_reach).microsecondsSinceEpoch;
+      final reachHi = span.end.add(_reach).microsecondsSinceEpoch;
+      final ctxLo = span.start.subtract(_context).microsecondsSinceEpoch;
+      final ctxHi = span.end.add(_context).microsecondsSinceEpoch;
+
+      _water.removeWhere((t) => t >= reachLo && t <= reachHi);
+      _air.removeWhere((t) => t >= reachLo && t <= reachHi);
+
+      final found = findHidden(
+        _slice(water, ctxLo, ctxHi),
+        _slice(air, ctxLo, ctxHi),
+      );
+      _water.addAll(found.water.where((t) => t >= reachLo && t <= reachHi));
+      _air.addAll(found.air.where((t) => t >= reachLo && t <= reachHi));
+    }
+  }
+
+  /// Spans sorted by start, with overlapping ones joined.
+  static List<DataRange> _merge(List<DataRange> spans) {
+    final sorted = [...spans]..sort((x, y) => x.start.compareTo(y.start));
+    final merged = <DataRange>[];
+    for (final s in sorted) {
+      if (merged.isNotEmpty && !s.start.isAfter(merged.last.end)) {
+        final last = merged.removeLast();
+        merged.add(
+          DataRange(
+            start: last.start,
+            end: s.end.isAfter(last.end) ? s.end : last.end,
+          ),
+        );
+      } else {
+        merged.add(s);
+      }
+    }
+    return merged;
+  }
+
+  /// Rows with time in `[lo, hi]` (microseconds), found by binary search.
+  static List<Map<String, dynamic>> _slice(
+    List<Map<String, dynamic>> rows,
+    int lo,
+    int hi,
+  ) {
+    int time(int i) => (rows[i]['t'] as DateTime).microsecondsSinceEpoch;
+    var a = 0;
+    var b = rows.length;
+    while (a < b) {
+      final mid = (a + b) >> 1;
+      if (time(mid) < lo) {
+        a = mid + 1;
+      } else {
+        b = mid;
+      }
+    }
+    final start = a;
+    b = rows.length;
+    while (a < b) {
+      final mid = (a + b) >> 1;
+      if (time(mid) <= hi) {
+        a = mid + 1;
+      } else {
+        b = mid;
+      }
+    }
+    return rows.sublist(start, a);
+  }
 }
 
 /// Median of `values[lo..hi)`; for an even count the mean of the middle two,
