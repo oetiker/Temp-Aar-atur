@@ -30,6 +30,12 @@ class DataFilterRules {
   static const Duration unstableWindow = Duration(hours: 1);
   static const double unstableSpan = 2.0;
   static const double airCloseLimit = 2.0;
+
+  // Rule 4: a range-valid air reading more than [airSpikeLimit] above both
+  // its range-valid neighbours, or more than that below both, is hidden if
+  // the neighbours are at most [airSpikeSpan] apart.
+  static const double airSpikeLimit = 4.0;
+  static const Duration airSpikeSpan = Duration(hours: 1);
 }
 
 /// Times (microseconds since epoch) of the readings the filter hides.
@@ -62,11 +68,16 @@ HiddenSets findHidden(
     }
   }
   final airByTime = <int, double>{};
+  final airTimes = <int>[];
+  final airValues = <double>[];
   for (final row in air) {
     final t = (row['t'] as DateTime).microsecondsSinceEpoch;
     final v = row['v'] as double;
     airByTime[t] = v;
-    if (!(v >= DataFilterRules.airMin && v <= DataFilterRules.airMax)) {
+    if (v >= DataFilterRules.airMin && v <= DataFilterRules.airMax) {
+      airTimes.add(t);
+      airValues.add(v);
+    } else {
       hiddenAir.add(t);
     }
   }
@@ -108,6 +119,21 @@ HiddenSets findHidden(
     if (a != null && (a - values[i]).abs() < DataFilterRules.airCloseLimit) {
       hiddenAir.add(times[i]);
     }
+  }
+
+  // Rule 4: single air spikes, judged against the range-valid neighbours
+  // whether rule 3 hides them or not. The first and the newest reading lack
+  // a neighbour and are never hidden here.
+  final airSpikeSpan = DataFilterRules.airSpikeSpan.inMicroseconds;
+  const limit = DataFilterRules.airSpikeLimit;
+  for (var i = 1; i < airTimes.length - 1; i++) {
+    if (airTimes[i + 1] - airTimes[i - 1] > airSpikeSpan) continue;
+    final v = airValues[i];
+    final before = airValues[i - 1];
+    final after = airValues[i + 1];
+    final up = v - before > limit && v - after > limit;
+    final down = before - v > limit && after - v > limit;
+    if (up || down) hiddenAir.add(airTimes[i]);
   }
 
   return HiddenSets(hiddenWater, hiddenAir);

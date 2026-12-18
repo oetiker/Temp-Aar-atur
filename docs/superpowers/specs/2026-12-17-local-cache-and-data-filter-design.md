@@ -195,6 +195,13 @@ Applied to the water series (`waterTempFaehrweg`) and the air series
    and so are the air readings in it that are within 2 °C of the water
    reading at the same time (the whole sensor was out of the river). (Normal
    data: span at most 1.25 °C.)
+4. **Air spike** (added 2026-12-18): an air reading more than 4.0 °C above
+   both its neighbours, or more than 4.0 °C below both, is hidden when those
+   neighbours are at most 1 hour apart. Neighbours are the previous and next
+   air readings that passed rule 1. This catches a single reading taken just
+   after the sensor came back from indoors (13.6 °C between 7.8 and 6.9 on
+   2026-12-14 14:48), which rule 3 keeps because the air there is more than
+   2 °C away from the water.
 
 Rules 2 and 3 work on the readings that passed rule 1. Windows are measured in
 time, not in reading counts, so gaps in the data need no special handling;
@@ -212,6 +219,13 @@ the same readings on the same input):
   rule 1; an air reading without such a partner is judged by rule 1 alone.
 - Air and water readings are paired by identical timestamp (the server sends
   all series of a station with the same timestamps).
+- Rule 4 works on the air readings that passed rule 1, sorted by time
+  (`A[0..n-1]` at `T[0..n-1]`). Reading `i` with `0 < i < n-1` is hidden when
+  `T[i+1] - T[i-1] <= 1 h` and either `A[i] - A[i-1] > 4.0` and
+  `A[i] - A[i+1] > 4.0`, or `A[i-1] - A[i] > 4.0` and `A[i+1] - A[i] > 4.0`.
+  The first and the newest air reading are never hidden by rule 4.
+- Rule 4 is independent of rules 2 and 3: a neighbour counts whether rule 3
+  hides it or not. Its result is added to the hidden air readings.
 
 ### Expected effect (simulated over all data, 2021-12-02 – 2026-12-17)
 
@@ -222,6 +236,11 @@ the same readings on the same input):
   09-29 21:10 until the battery swap), the indoor session 2026-12-14 14:10 –
   16:38 and 2026-12-15 06:48 – 17:18, and single readings on 2022-09-28,
   2024-06-25 and 2026-08-28.
+- Air spike: 7 single air readings hidden (2023-11-29 08:36, 2023-12-25 09:12,
+  2024-03-23 09:52, 2025-03-20 08:42, 2025-03-31 08:40, 2026-09-12 08:31,
+  2026-12-14 14:48 UTC), none of them hidden by the other rules. A ±30 minute
+  median rule for air was rejected: at any threshold that catches 2026-12-14
+  14:48 it also cuts the tops off sunny stretches (51 to 356 readings).
 - Known and accepted: the quiet stretch 2026-12-14 16:40 – 12-15 06:40 (water
   7.5 → 5.9 °C, air about 1 °C lower, moving together) stays visible. A rule
   that also caught it ("water moves like the air") would hide 14 to 80 normal

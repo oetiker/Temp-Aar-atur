@@ -191,6 +191,63 @@ void main() {
     },
   );
 
+  test('air spike: a single reading 4.1 above both neighbours is hidden, 4.0 is kept', () {
+    // 14.5 - 10.0 and 14.0 - 10.0 are exact in binary floating point (4.5
+    // and 4.0), so the kept 14.0 tests the strict > 4.0 right at the limit
+    // without rounding noise; with decimal fractions the difference may
+    // round to just above or below 4.0.
+    final h = findHidden(
+      const [],
+      _series([10.0, 10.0, 14.5, 10.0, 10.0, 10.0, 14.0, 10.0, 10.0]),
+    );
+    expect(h.water, isEmpty);
+    expect(h.air, {_at(2)});
+  });
+
+  test('air spike: a downward spike is hidden too', () {
+    final h = findHidden(
+      const [],
+      _series([10.0, 10.0, 5.5, 10.0, 10.0, 10.0, 6.0, 10.0, 10.0]),
+    );
+    expect(h.air, {_at(2)});
+  });
+
+  test('air spike: neighbours more than 1 h apart keep the reading', () {
+    final air = [
+      {'t': _t0, 'v': 10.0},
+      {'t': _t0.add(const Duration(minutes: 30)), 'v': 15.0},
+      {'t': _t0.add(const Duration(minutes: 61)), 'v': 10.0},
+      // Neighbours exactly 1 h apart: the bound is inclusive.
+      {'t': _t0.add(const Duration(minutes: 91)), 'v': 15.0},
+      {'t': _t0.add(const Duration(minutes: 121)), 'v': 10.0},
+    ];
+    expect(findHidden(const [], air).air, {
+      _t0.add(const Duration(minutes: 91)).microsecondsSinceEpoch,
+    });
+  });
+
+  test('air spike: first and newest readings are kept', () {
+    final h = findHidden(const [], _series([15.0, 10.0, 10.0, 10.0, 15.0]));
+    expect(h.air, isEmpty);
+  });
+
+  test('air spike: a two-reading bump is kept', () {
+    final h = findHidden(
+      const [],
+      _series([10.0, 10.0, 15.0, 15.0, 10.0, 10.0]),
+    );
+    expect(h.air, isEmpty);
+  });
+
+  test('air spike: neighbours hidden by the range rule do not count', () {
+    // 99.0 fails rule 1, so the neighbours of 15.0 are 10.0 and 10.0.
+    final h = findHidden(
+      const [],
+      _series([10.0, 10.0, 15.0, 99.0, 10.0, 10.0]),
+    );
+    expect(h.air, {_at(2), _at(3)});
+  });
+
   test('empty series give empty sets', () {
     final h = findHidden(const [], const []);
     expect(h.water, isEmpty);

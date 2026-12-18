@@ -52,6 +52,15 @@ def hidden(water, air):
         a = air.get(T[i])  # air only at times with a range-valid water reading
         if a is not None and abs(a - W[i]) < 2:
             ha.add(T[i])
+    TA = sorted(t for t, v in air.items() if -20 <= v <= 50)           # rule 4
+    A = [air[t] for t in TA]
+    for i in range(1, len(TA) - 1):  # first and newest reading are never judged
+        if TA[i + 1] - TA[i - 1] > d.timedelta(hours=1):
+            continue
+        up = A[i] - A[i - 1] > 4 and A[i] - A[i + 1] > 4
+        down = A[i - 1] - A[i] > 4 and A[i + 1] - A[i] > 4
+        if up or down:
+            ha.add(TA[i])
     return hw, ha
 
 
