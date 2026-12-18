@@ -16,6 +16,29 @@ the entries into this file. Each entry carries a German and a French
 translation; the release turns them into the "What's new" text of Google Play
 and the App Store.
 
+## 1.12.0 - 2026-12-18
+
+### New
+
+- Past readings are kept on the device, so the history loads much faster.
+  - de: Vergangene Messwerte bleiben auf dem Gerät, der Verlauf lädt viel schneller.
+  - fr: Les mesures passées restent sur l'appareil, l'historique se charge bien plus vite.
+- Implausible readings are hidden; without a current reading the temperature shows "offline since".
+  - de: Unplausible Messwerte werden ausgeblendet; ohne aktuellen Wert zeigt die Temperatur «offline seit».
+  - fr: Les mesures invraisemblables sont masquées ; sans mesure actuelle, « hors ligne depuis » s'affiche.
+
+### Changed
+
+- Chart: the temperature scale glides to its new range while scrolling and zooming instead of jumping.
+  - de: Diagramm: Die Temperaturskala gleitet beim Verschieben und Zoomen zum neuen Bereich, statt zu springen.
+  - fr: Graphique : l'échelle des températures glisse vers sa nouvelle plage au lieu de sauter.
+- Chart: after a quick swipe or pinch the chart glides on and slows down; the next touch stops it.
+  - de: Diagramm: Nach schnellem Wischen oder Zoomen gleitet das Diagramm weiter und bremst sanft ab; die nächste Berührung hält es an.
+  - fr: Graphique : après un glissement ou un zoom rapide, le graphique continue sur sa lancée et ralentit ; le prochain contact l'arrête.
+- Chart: the mouse wheel zooms around the pointer.
+  - de: Diagramm: Das Mausrad zoomt um den Mauszeiger.
+  - fr: Graphique : la molette zoome autour du pointeur.
+
 ## 1.11.0 - 2026-12-16
 
 ### Changed
