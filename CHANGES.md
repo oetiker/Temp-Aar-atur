@@ -16,6 +16,14 @@ the entries into this file. Each entry carries a German and a French
 translation; the release turns them into the "What's new" text of Google Play
 and the App Store.
 
+## 1.12.1 - 2026-12-18
+
+### Changed
+
+- The app uses the same font, Roboto, on all devices, with cleaner bold text.
+  - de: Die App verwendet auf allen Geräten dieselbe Schrift, Roboto, mit sauberer Fettschrift.
+  - fr: L'app utilise la même police, Roboto, sur tous les appareils, avec un gras plus net.
+
 ## 1.12.0 - 2026-12-18
 
 ### New
