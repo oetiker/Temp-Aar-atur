@@ -227,21 +227,6 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
     return null;
   }
   
-  /// Plausible value ranges (inclusive) per series. Readings outside are sensor
-  /// faults (e.g. 38.5 °C water in Dec 2026) and are dropped on arrival.
-  static const Map<String, (double, double)> plausibleRanges = {
-    'airTempFaehrweg': (-20.0, 50.0),
-    'waterTempFaehrweg': (-10.0, 30.0),
-  };
-
-  /// Whether [value] is a believable reading for the series [key]. Series
-  /// without a range (e.g. the battery voltage) accept everything.
-  static bool isPlausibleReading(String key, double value) {
-    final range = plausibleRanges[key];
-    if (range == null) return true;
-    return value >= range.$1 && value <= range.$2;
-  }
-
   /// Parses a server response into readings, sorted by time per series.
   /// Nothing is filtered: every row the server sent is kept.
   static SeriesMap parseResponse(Map<String, dynamic> json) {

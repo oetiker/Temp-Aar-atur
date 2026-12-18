@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:temp_aar_ature/features/temperature/services/temperature_repository_impl.dart';
 
-// Parsing and plausibility tests. Only the test tagged `network` calls the live
+// Parsing tests. Only the test tagged `network` calls the live
 // API; the startup and cache wiring is tested in
 // temperature_repository_wiring_test.dart with a mock HTTP client.
 void main() {
@@ -31,25 +31,6 @@ void main() {
       });
       expect(s['airTempFaehrweg']!.map((p) => p['v']), [6.0, 7.1]);
       expect(s['airTempFaehrweg']!.first['t'], DateTime.utc(2026, 12, 14, 11, 2));
-    });
-  });
-
-  group('isPlausibleReading', () {
-    test('air accepts -20 .. 50 °C', () {
-      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', -20), isTrue);
-      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', 50), isTrue);
-      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', -20.1), isFalse);
-      expect(TemperatureRepositoryImpl.isPlausibleReading('airTempFaehrweg', 50.1), isFalse);
-    });
-
-    test('water accepts -10 .. 30 °C', () {
-      expect(TemperatureRepositoryImpl.isPlausibleReading('waterTempFaehrweg', 12.3), isTrue);
-      expect(TemperatureRepositoryImpl.isPlausibleReading('waterTempFaehrweg', 38.52), isFalse);
-      expect(TemperatureRepositoryImpl.isPlausibleReading('waterTempFaehrweg', -10.5), isFalse);
-    });
-
-    test('series without a range accept everything', () {
-      expect(TemperatureRepositoryImpl.isPlausibleReading('batFaehrweg', 0), isTrue);
     });
   });
 
