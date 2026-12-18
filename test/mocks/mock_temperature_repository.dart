@@ -3,7 +3,6 @@ import 'package:temp_aar_ature/features/temperature/models/data_loading_level.da
 
 class MockTemperatureRepository implements TemperatureRepository {
   Map<String, List<Map<String, dynamic>>> _mockData = {};
-  final List<DataRange> _loadedRanges = [];
   bool _isOffline = false;
   bool _updateResult = true;
   int _updateDataCallCount = 0;
@@ -16,9 +15,6 @@ class MockTemperatureRepository implements TemperatureRepository {
   bool get isOffline => _isOffline;
 
   @override
-  List<DataRange> get loadedRanges => _loadedRanges;
-
-  @override
   Future<void> updateLatestData({int maxRetries = 3}) async {
     _updateDataCallCount++;
     _lastMaxRetries = maxRetries;
@@ -28,38 +24,12 @@ class MockTemperatureRepository implements TemperatureRepository {
   }
 
   @override
-  Future<void> updateData({int maxRetries = 3}) async {
-    return await updateLatestData(maxRetries: maxRetries);
-  }
-
-  @override
   Future<void> loadDataForRange(DataRange range, {int maxRetries = 3}) async {
     _updateDataCallCount++;
     _lastMaxRetries = maxRetries;
     if (!_updateResult) {
       throw Exception('Mock load failed');
     }
-  }
-
-  @override
-  bool hasDataForRange(DataRange range) {
-    return _updateResult;
-  }
-
-  @override
-  List<DataRange> getMissingRanges(DataRange requestedRange) {
-    return _updateResult ? [] : [requestedRange];
-  }
-
-  @override
-  void clearData() {
-    _mockData.clear();
-    _loadedRanges.clear();
-  }
-
-  @override
-  Map<String, List<Map<String, dynamic>>> getDataForRange(DataRange range) {
-    return _mockData;
   }
 
   // Test helper methods

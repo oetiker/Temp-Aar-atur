@@ -23,9 +23,6 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   @override
   Map<String, List<Map<String, dynamic>>> get data => _dataReadings;
   
-  @override
-  List<DataRange> get loadedRanges => _blocks.loadedRanges;
-  
   // Shared like the data and the block loader.
   static bool _isOffline = false;
   
@@ -47,45 +44,8 @@ class TemperatureRepositoryImpl implements TemperatureRepository {
   }
   
   @override
-  Future<bool> updateData({int maxRetries = 3}) async {
-    return await updateLatestData(maxRetries: maxRetries);
-  }
-  
-  @override
   Future<bool> loadDataForRange(DataRange range, {int maxRetries = 3}) {
     return _blocks.ensure(range.start, range.end);
-  }
-
-  @override
-  bool hasDataForRange(DataRange range) => _blocks.hasData(range.start, range.end);
-
-  @override
-  List<DataRange> getMissingRanges(DataRange requestedRange) =>
-      _blocks.missing(requestedRange.start, requestedRange.end);
-
-  @override
-  void clearData() {
-    _dataReadings.clear();
-    _blocks.clear();
-  }
-  
-  @override
-  Map<String, List<Map<String, dynamic>>> getDataForRange(DataRange range) {
-    final filteredData = <String, List<Map<String, dynamic>>>{};
-    
-    for (final key in _dataReadings.keys) {
-      final keyData = _dataReadings[key]!;
-      final filteredKeyData = keyData.where((point) {
-        final pointTime = point['t'] as DateTime;
-        return range.contains(pointTime);
-      }).toList();
-      
-      if (filteredKeyData.isNotEmpty) {
-        filteredData[key] = filteredKeyData;
-      }
-    }
-    
-    return filteredData;
   }
   
   Future<bool> _fetchWithLastParameter(int intervalSeconds, {int maxRetries = 3}) async {
